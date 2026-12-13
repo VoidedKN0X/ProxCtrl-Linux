@@ -94,3 +94,8 @@ progressbar.ctrl-progress.idle progress { background: var(--ctrl-stopped); }
 textview.console-text, textview.console-text text { font-family: monospace; font-size: 0.85em; background: #000000; color: #F4F5F7; }
 .ctrl-tabbar viewswitcher button { padding-left: 4px; padding-right: 4px; min-width: 56px; }
 .ctrl-tabbar viewswitcher button label { font-size: 0.82em; }
+/* tasks+notify */
+.task-filter { border-radius: 12px; padding: 4px 12px; min-height: 0; }
+.task-filter.selected { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+textview.task-log, textview.task-log text { background: transparent; font-size: 0.78em; }
+.push-commands { font-size: 0.78em; padding: 10px; border-radius: 8px; background: var(--ctrl-raised); }

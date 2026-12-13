@@ -4,6 +4,7 @@ pub mod guests;
 pub mod home;
 pub mod lock;
 pub mod node;
+pub mod notifications;
 pub mod overview;
 pub mod parts;
 pub mod settings;
@@ -27,8 +28,14 @@ pub fn open_target(win: &Window, target: &str) {
         "you" => you::open(win),
         "settings" => settings::open(win),
         "servers" => settings::open_servers(win),
-        "notifications" => settings::open_notifications(win),
+        "notifications" => notifications::open(win),
         "add-server" => setup::open_add(win),
+        "task" if parts.len() > 1 => tasks::open_task(win, &parts[1..].join("/")),
+        "guest-tasks" => {
+            if let (Some(node), Some(v)) = (parts.get(1), parts.get(2).and_then(|x| x.parse::<i64>().ok())) {
+                tasks::open_guest_tasks(win, node, v, "");
+            }
+        }
         "guest" => {
             if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
                 guests::open_guest_by_vmid(win, v);
