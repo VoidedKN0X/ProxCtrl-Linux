@@ -121,3 +121,6 @@ row.accent-title .title { color: var(--ctrl-accent-text); }
 row.failed-row .subtitle { color: var(--error-color); }
 row.mono-subtitle .subtitle { font-family: monospace; }
 row.warning-icon image:first-child { color: var(--ctrl-warning); }
+/* create */
+row.snapshot-now .title, row.snapshot-now label.title { color: var(--ctrl-accent-text); font-weight: 600; }
+row.accent-text .title { color: var(--ctrl-accent-text); }

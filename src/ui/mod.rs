@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod console;
+pub mod create;
 pub mod guests;
 pub mod home;
 pub mod lock;
@@ -35,6 +36,7 @@ pub fn open_target(win: &Window, target: &str) {
                 storage::open_content_by_id(win, id);
             }
         }
+        "templates" if parts.len() == 3 => storage::templates::open(win, parts[1], parts[2]),
         "templates" | "disks" | "zfs" | "iso-upload" => storage::open_on_first_node(win, parts[0]),
         "backup-jobs" => storage::jobs::open(win),
         // Testing hooks: shell/<node>, console/lxc/<node>/<vmid>, console/qemu/<node>/<vmid>[/serial0].
@@ -64,6 +66,8 @@ pub fn open_target(win: &Window, target: &str) {
             }
         }
         "wol" => node::open_wol(win),
+        "create" => create::open(win),
+        "create-lxc" | "create-vm" | "snapshots" | "backups" => create::open_test_target(win, parts[0], parts.get(1).and_then(|x| x.parse().ok())),
         "guest" => {
             if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
                 guests::open_guest_by_vmid(win, v);

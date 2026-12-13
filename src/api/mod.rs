@@ -13,12 +13,15 @@
 pub mod auth;
 pub mod backup_jobs;
 pub mod cluster;
+pub mod backups;
+pub mod create;
 pub mod json;
 pub mod node;
 pub mod overview;
 pub mod perms;
 pub mod resources;
 pub mod storage;
+pub mod snapshots;
 pub mod tasks;
 pub mod tls;
 pub mod ws;
