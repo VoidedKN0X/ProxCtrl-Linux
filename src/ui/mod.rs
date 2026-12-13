@@ -29,6 +29,18 @@ pub fn open_target(win: &Window, target: &str) {
         "servers" => settings::open_servers(win),
         "notifications" => settings::open_notifications(win),
         "add-server" => setup::open_add(win),
+        "node-services" | "node-updates" | "node-network" | "node-pci" | "cluster" => {
+            if let Some(n) = node::node_for(parts.get(1).copied()) {
+                match parts[0] {
+                    "node-services" => node::services::open(win, &n),
+                    "node-updates" => node::updates::open(win, &n),
+                    "node-network" => node::network::open(win, &n),
+                    "node-pci" => node::pci::open(win, &n),
+                    _ => node::cluster::open(win, &n),
+                }
+            }
+        }
+        "wol" => node::open_wol(win),
         "guest" => {
             if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
                 guests::open_guest_by_vmid(win, v);

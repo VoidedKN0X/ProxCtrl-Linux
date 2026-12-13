@@ -11,7 +11,10 @@
 //! for a server whose http:// address was accepted after a warning.
 
 pub mod auth;
+pub mod cluster;
 pub mod json;
+pub mod node;
+pub mod overview;
 pub mod perms;
 pub mod resources;
 pub mod tasks;

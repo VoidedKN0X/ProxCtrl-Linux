@@ -94,3 +94,16 @@ progressbar.ctrl-progress.idle progress { background: var(--ctrl-stopped); }
 textview.console-text, textview.console-text text { font-family: monospace; font-size: 0.85em; background: #000000; color: #F4F5F7; }
 .ctrl-tabbar viewswitcher button { padding-left: 4px; padding-right: 4px; min-width: 56px; }
 .ctrl-tabbar viewswitcher button label { font-size: 0.82em; }
+/* overview+node */
+.ov-node { margin: 8px 12px 10px 12px; }
+.ov-display { font-size: 2.2em; font-weight: 800; letter-spacing: -0.02em; }
+.ov-readout { font-family: monospace; font-size: 1.35em; font-weight: 700; }
+.ov-guests-button { margin: 14px 12px 0 12px; padding: 10px; border-radius: 14px; }
+.hero .muted { color: color-mix(in srgb, var(--accent-fg-color) 70%, transparent); }
+.status-dot.big-dot { min-width: 12px; min-height: 12px; border-radius: 3px; }
+row.critical-title .title { color: var(--error-color); }
+row.warning-title .title { color: var(--ctrl-warning); }
+row.accent-title .title { color: var(--ctrl-accent-text); }
+row.failed-row .subtitle { color: var(--error-color); }
+row.mono-subtitle .subtitle { font-family: monospace; }
+row.warning-icon image:first-child { color: var(--ctrl-warning); }
