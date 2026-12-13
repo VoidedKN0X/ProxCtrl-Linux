@@ -129,6 +129,7 @@ pub fn refresh_access() {
         g.get()
     });
     let Some(pve) = pve() else {
+        crate::debug("access: no client");
         ACCESS.with(|a| a.replace(Access::default()));
         call(&ACCESS_WATCHERS);
         return;
@@ -151,6 +152,7 @@ pub fn refresh_access() {
         if GEN.with(|g| g.get()) != generation {
             return;
         }
+        crate::debug(&format!("access: {}", match &r { Ok(_) => "loaded".to_string(), Err(e) => e.to_string() }));
         match r {
             Ok((v, p)) => {
                 let version = v.get("version").and_then(|x| x.as_str()).unwrap_or("").to_string();

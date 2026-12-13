@@ -91,7 +91,7 @@ fn main() -> gtk::glib::ExitCode {
                     ui::open_target(&w, &target);
                 }
             } else if let Some(p) = f.path() {
-                ui::storage::open_shared_iso(&w, p);
+                ui::open_target(&w, &format!("open-iso:{}", p.display()));
             }
         }
     });

@@ -77,6 +77,15 @@ pub fn open(win: &Window, r: GuestRef) {
     me.render();
     me.render_graphs();
     me.load_config();
+    // Permissions arrive (or change, or the app unlocks): show what's allowed now.
+    {
+        let m = me.clone();
+        session::watch_access(&me.body, move || {
+            m.built.replace(String::new());
+            m.load_config();
+            m.render();
+        });
+    }
     // Live status every 3 s while on screen.
     {
         let m = me.clone();

@@ -22,6 +22,33 @@ use window::Window;
 /// Opens what a notification, a link or PROXCTRL_PAGE points at: a tab name ("overview", "guests",
 /// "storage", "tasks", "node"), "guest/<vmid>" (proxctrl://guest/<vmid>), or a screen name for testing.
 pub fn open_target(win: &Window, target: &str) {
+    if crate::data::lock::enabled() && !crate::data::lock::is_open() {
+        lock::open_after_unlock(target);
+        return;
+    }
+    // Screens decide what's allowed when they open: wait (a few seconds at most) for the permissions.
+    if crate::data::session::access().loading && crate::data::session::active().is_some() {
+        let (w, target) = (win.clone(), target.to_string());
+        crate::rt::spawn_local(async move {
+            for _ in 0..50 {
+                if !crate::data::session::access().loading {
+                    break;
+                }
+                gtk::glib::timeout_future(std::time::Duration::from_millis(200)).await;
+            }
+            open_now(&w, &target);
+        });
+        return;
+    }
+    open_now(win, target);
+}
+
+fn open_now(win: &Window, target: &str) {
+    // An ISO image opened with ProxCtrl (Android: Share → ProxCtrl).
+    if let Some(path) = target.strip_prefix("open-iso:") {
+        storage::open_shared_iso(win, path.into());
+        return;
+    }
     let parts: Vec<&str> = target.split('/').collect();
     match parts[0] {
         "overview" | "guests" | "storage" | "tasks" | "node" if parts.len() == 1 => win.select_tab(parts[0]),

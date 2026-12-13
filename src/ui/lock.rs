@@ -78,6 +78,16 @@ pub fn lock_now() {
     }
 }
 
+thread_local! {
+    static PENDING: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// A screen asked for while locked (a tapped notification, a link): opened after unlocking, never
+/// on top of the lock screen.
+pub fn open_after_unlock(target: &str) {
+    PENDING.with(|p| p.borrow_mut().push(target.to_string()));
+}
+
 fn unlocked(win: &Window) {
     lock::mark_confirmed();
     // Seal any login left unsealed (ProxCtrl stopped between setting up the lock and sealing them).
@@ -87,6 +97,9 @@ fn unlocked(win: &Window) {
     win.nav().pop_to_tag("home");
     crate::data::session::changed();
     crate::notify::apply();
+    for t in PENDING.with(|p| p.take()) {
+        crate::ui::open_target(win, &t);
+    }
 }
 
 // ---------------------------------------------------------------- the PIN pad
