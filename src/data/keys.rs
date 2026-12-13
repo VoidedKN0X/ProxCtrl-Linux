@@ -36,7 +36,8 @@ async fn keyring() -> Option<oo7::Keyring> {
 /// Runs `fut` to completion from any thread (the GTK main thread or a Tokio worker).
 fn block<T: Send + 'static>(fut: impl std::future::Future<Output = T> + Send + 'static) -> T {
     if tokio::runtime::Handle::try_current().is_ok() {
-        std::thread::spawn(move || crate::rt::rt().block_on(fut)).join().expect("keyring thread")
+        // A runtime of its own: the shared one may have every worker waiting on the keyring.
+        std::thread::spawn(move || tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime").block_on(fut)).join().expect("keyring thread")
     } else {
         crate::rt::rt().block_on(fut)
     }
