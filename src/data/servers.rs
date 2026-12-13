@@ -431,3 +431,21 @@ pub fn remove_all() {
     });
     after_change(true);
 }
+
+#[cfg(test)]
+mod tests {
+    use super::address::normalize;
+
+    #[test]
+    fn addresses() {
+        assert_eq!(normalize("192.168.1.10").as_deref(), Some("https://192.168.1.10:8006"));
+        assert_eq!(normalize("pve.lan:8443").as_deref(), Some("https://pve.lan:8443"));
+        assert_eq!(normalize("https://pve.example.com/").as_deref(), Some("https://pve.example.com"));
+        assert_eq!(normalize("https://pve.example.com:8006/x").as_deref(), Some("https://pve.example.com:8006"));
+        assert_eq!(normalize("http://pve.lan").as_deref(), Some("http://pve.lan"));
+        assert_eq!(normalize("http://pve.lan:8080").as_deref(), Some("http://pve.lan:8080"));
+        assert_eq!(normalize("[fd00::1]").as_deref(), Some("https://[fd00::1]:8006"));
+        assert_eq!(normalize("ftp://x"), None);
+        assert_eq!(normalize(""), None);
+    }
+}
