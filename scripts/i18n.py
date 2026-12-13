@@ -180,7 +180,7 @@ def android(res):
             for q, v in re.findall(r'<item quantity="([a-z]+)">(.*?)</item>', body, re.S):
                 items.append((pk + "|" + q, v))
         for k, v in items:
-            v = v.replace("\\'", "'").replace('\\"', '"').replace("\\n", "\n").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
+            v = v.replace("\\'", "'").replace('\\"', '"').replace("\\n", "\n").replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">").replace("%%", "%")
             m[k] = v
         out[lang] = m
     return out
