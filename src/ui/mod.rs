@@ -28,7 +28,7 @@ pub fn open_target(win: &Window, target: &str) {
         "you" => you::open(win),
         "settings" => settings::open(win),
         "servers" => settings::open_servers(win),
-        "notifications" => settings::open_notifications(win),
+        "notifications" => notifications::open(win),
         "add-server" => setup::open_add(win),
         "storage-content" => {
             if let Some(id) = parts.get(1) {
@@ -44,6 +44,12 @@ pub fn open_target(win: &Window, target: &str) {
                 let node = parts[2].to_string();
                 let target = if parts[1] == "lxc" { console::Target::Container { node, vmid } } else { console::Target::Vm { node, vmid, serial: parts.get(4).map(|s| s.to_string()) } };
                 console::open(win, target, parts[3]);
+            }
+        }
+        "task" if parts.len() > 1 => tasks::open_task(win, &parts[1..].join("/")),
+        "guest-tasks" => {
+            if let (Some(node), Some(v)) = (parts.get(1), parts.get(2).and_then(|x| x.parse::<i64>().ok())) {
+                tasks::open_guest_tasks(win, node, v, "");
             }
         }
         "guest" => {

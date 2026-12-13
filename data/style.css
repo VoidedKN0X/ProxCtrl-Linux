@@ -15,7 +15,7 @@ entry, .entry, textview.ctrl-text { border-radius: 14px; }
 .ctrl-tabbar viewswitcher button { border-radius: 16px; }
 .ctrl-tabbar viewswitcher button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 
-/* ArrCtrl */
+/* ProxCtrl */
 .ctrl-wordmark { font-weight: 600; font-size: 0.9em; color: var(--ctrl-muted); }
 .tab-title { font-size: 2em; font-weight: 800; letter-spacing: -0.02em; margin: 2px 18px 10px 18px; }
 .ctrl-label { font-family: monospace; font-size: 0.78em; font-weight: 600; letter-spacing: 0.06em; color: var(--ctrl-muted); }
@@ -103,3 +103,8 @@ textview.console-text, textview.console-text text { font-family: monospace; font
 .console-textpanel { background: #0D0F12; color: #ECEEF2; }
 .console-textpanel button { color: #ECEEF2; }
 .console-textpanel .dim-label { color: #9AA0AA; }
+/* tasks+notify */
+.task-filter { border-radius: 12px; padding: 4px 12px; min-height: 0; }
+.task-filter.selected { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+textview.task-log, textview.task-log text { background: transparent; font-size: 0.78em; }
+.push-commands { font-size: 0.78em; padding: 10px; border-radius: 8px; background: var(--ctrl-raised); }
