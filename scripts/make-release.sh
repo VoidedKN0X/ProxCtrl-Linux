@@ -21,6 +21,8 @@ install -m 755 proxctrl ~/.local/bin/
 sed "s#^Exec=proxctrl#Exec=$HOME/.local/bin/proxctrl#" com.vknxworks.ProxCtrl.desktop > ~/.local/share/applications/com.vknxworks.ProxCtrl.desktop
 install -m 644 com.vknxworks.ProxCtrl.png ~/.local/share/icons/hicolor/256x256/apps/
 pkill -x proxctrl 2>/dev/null || true
+gtk4-update-icon-cache -q -t -f ~/.local/share/icons/hicolor 2>/dev/null || true
+update-desktop-database -q ~/.local/share/applications 2>/dev/null || true
 for m in x-scheme-handler/proxctrl; do xdg-mime default com.vknxworks.ProxCtrl.desktop $m 2>/dev/null || true; done
 echo "ProxCtrl installed. Open it from the app grid."
 INST
