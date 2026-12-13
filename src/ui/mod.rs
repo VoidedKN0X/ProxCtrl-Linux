@@ -4,6 +4,7 @@ pub mod guests;
 pub mod home;
 pub mod lock;
 pub mod node;
+pub mod notifications;
 pub mod overview;
 pub mod parts;
 pub mod settings;

@@ -137,3 +137,98 @@ pub fn fetch_leaf(base: &str) -> anyhow::Result<String> {
     let cert = capture.0.lock().ok().and_then(|c| c.clone()).ok_or_else(|| anyhow::anyhow!("The server didn't present a certificate"))?;
     Ok(sha256(&cert))
 }
+
+/// What the user is asked to trust: the certificate as fetched (nothing was sent to the server).
+#[derive(Clone, Debug)]
+pub struct CertInfo {
+    pub host: String,
+    /// "CN=pve.lan, OU=PVE Cluster Node, O=Proxmox Virtual Environment" or "".
+    pub subject: String,
+    /// SHA-256, hex lower case.
+    pub sha256: String,
+}
+
+/// Like [fetch_leaf], with the certificate's subject. Blocking: call it on a worker thread.
+pub fn fetch_cert(base: &str) -> anyhow::Result<CertInfo> {
+    use std::net::ToSocketAddrs;
+    let u = url::Url::parse(base)?;
+    anyhow::ensure!(u.scheme() == "https", "Only https addresses have a certificate");
+    let host = u.host_str().ok_or_else(|| anyhow::anyhow!("no host"))?.trim_matches(|c| c == '[' || c == ']').to_string();
+    let port = u.port_or_known_default().unwrap_or(443);
+    let addr = (host.as_str(), port).to_socket_addrs()?.next().ok_or_else(|| anyhow::anyhow!("host not found"))?;
+    let mut sock = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_secs(10))?;
+    sock.set_read_timeout(Some(std::time::Duration::from_secs(10)))?;
+    sock.set_write_timeout(Some(std::time::Duration::from_secs(10)))?;
+    let capture = Arc::new(Capture(std::sync::Mutex::new(None)));
+    let cfg = rustls::ClientConfig::builder_with_provider(provider()).with_safe_default_protocol_versions()?.dangerous().with_custom_certificate_verifier(capture.clone()).with_no_client_auth();
+    let name = ServerName::try_from(host.clone()).unwrap_or_else(|_| ServerName::try_from("localhost".to_string()).expect("name"));
+    let mut conn = rustls::ClientConnection::new(Arc::new(cfg), name)?;
+    while conn.is_handshaking() {
+        if conn.complete_io(&mut sock).is_err() {
+            break;
+        }
+    }
+    let cert = capture.0.lock().ok().and_then(|c| c.clone()).ok_or_else(|| anyhow::anyhow!("no certificate"))?;
+    Ok(CertInfo { host, subject: subject_of(&cert).unwrap_or_default(), sha256: sha256(&cert) })
+}
+
+/// One DER element: (tag, content, rest).
+fn der(b: &[u8]) -> Option<(u8, &[u8], &[u8])> {
+    let tag = *b.first()?;
+    let l0 = *b.get(1)? as usize;
+    let (len, hdr) = if l0 < 0x80 {
+        (l0, 2)
+    } else {
+        let n = l0 & 0x7f;
+        if n == 0 || n > 4 {
+            return None;
+        }
+        let mut len = 0usize;
+        for i in 0..n {
+            len = (len << 8) | *b.get(2 + i)? as usize;
+        }
+        (len, 2 + n)
+    };
+    let content = b.get(hdr..hdr + len)?;
+    Some((tag, content, &b[hdr + len..]))
+}
+
+/// The subject of a DER certificate as "CN=…, OU=…, O=…" (RFC 2253 order, most specific first).
+fn subject_of(cert: &[u8]) -> Option<String> {
+    let (_, certificate, _) = der(cert)?;
+    let (_, mut tbs, _) = der(certificate)?;
+    // [0] version (optional), serial, signature algorithm, issuer, validity, subject
+    let (tag, _, rest) = der(tbs)?;
+    if tag == 0xA0 {
+        tbs = rest;
+        let (_, _, r) = der(tbs)?;
+        tbs = r;
+    } else {
+        tbs = rest;
+    }
+    for _ in 0..3 {
+        let (_, _, r) = der(tbs)?;
+        tbs = r;
+    }
+    let (_, mut name, _) = der(tbs)?;
+    let mut parts = vec![];
+    while !name.is_empty() {
+        let (_, set, r) = der(name)?;
+        name = r;
+        let (_, atv, _) = der(set)?;
+        let (_, oid, r2) = der(atv)?;
+        let (_, value, _) = der(r2)?;
+        let key = match oid {
+            [0x55, 0x04, 0x03] => "CN",
+            [0x55, 0x04, 0x0b] => "OU",
+            [0x55, 0x04, 0x0a] => "O",
+            [0x55, 0x04, 0x07] => "L",
+            [0x55, 0x04, 0x08] => "ST",
+            [0x55, 0x04, 0x06] => "C",
+            _ => continue,
+        };
+        parts.push(format!("{key}={}", String::from_utf8_lossy(value)));
+    }
+    parts.reverse();
+    Some(parts.join(","))
+}
