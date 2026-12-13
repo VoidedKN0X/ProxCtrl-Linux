@@ -360,6 +360,15 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
         });
     }
     refresh();
+    // For testing on a device: PROXCTRL_TEST_SETUP="address,token id,token secret" fills the form.
+    if let Ok(v) = std::env::var("PROXCTRL_TEST_SETUP") {
+        let p: Vec<&str> = v.split(',').collect();
+        if p.len() == 3 {
+            addr.set_text(p[0]);
+            token_id.set_text(p[1]);
+            token_secret.set_text(p[2]);
+        }
+    }
 
     // --- connecting
     let show_error: Rc<dyn Fn(Option<String>)> = {
@@ -402,6 +411,10 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
         });
         connect_fn.replace(Some(f.clone()));
         connect.connect_clicked(move |_| f());
+    }
+    if std::env::var("PROXCTRL_TEST_SETUP").is_ok() {
+        let c = connect.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || c.emit_clicked());
     }
     widgets::scroll(&body)
 }
