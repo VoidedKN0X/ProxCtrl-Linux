@@ -13,6 +13,7 @@
 pub mod auth;
 pub mod json;
 pub mod perms;
+pub mod resources;
 pub mod tasks;
 pub mod tls;
 pub mod ws;
