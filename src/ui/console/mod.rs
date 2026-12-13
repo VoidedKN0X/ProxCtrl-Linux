@@ -289,13 +289,8 @@ pub fn open(win: &Window, target: Target, title: &str) {
     }
     c.wire_input();
 
-    // Full screen while the console shows (Android hides the system bars).
-    {
-        let w = win.clone();
-        page.connect_shown(move |_| w.widget().fullscreen());
-        let w = win.clone();
-        page.connect_hiding(move |_| w.widget().unfullscreen());
-    }
+    // The console fills the window (the tab bar is gone). Phosh keeps its own top bar: apps can't
+    // hide it reliably, so the window isn't switched to full screen.
     // Closing the page ends the session. The page keeps the console alive until then.
     {
         let keep: Rc<RefCell<Option<Rc<Console>>>> = Rc::new(RefCell::new(Some(c.clone())));

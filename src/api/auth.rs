@@ -84,3 +84,21 @@ pub fn totp(code: &str) -> String {
 pub fn recovery(key: &str) -> String {
     format!("recovery:{}", key.trim())
 }
+
+#[cfg(test)]
+mod tests {
+    /// Against the mock on the host: PROXCTRL_MOCK=https://127.0.0.1:18006 cargo test -- --ignored
+    #[test]
+    #[ignore]
+    fn realms_with_pin() {
+        let base = std::env::var("PROXCTRL_MOCK").unwrap_or_else(|_| "https://127.0.0.1:18006".into());
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let info = super::super::tls::fetch_cert(&base).unwrap();
+        eprintln!("cert {} {}", info.sha256, info.subject);
+        let r = rt.block_on(super::realms(&super::super::http_client("", Some(10)), &base));
+        eprintln!("without pin: {:?}", r.as_ref().err());
+        let r = rt.block_on(super::realms(&super::super::http_client(&info.sha256, Some(10)), &base));
+        eprintln!("with pin: {:?}", r.as_ref().map(|l| l.len()));
+        assert!(r.is_ok());
+    }
+}

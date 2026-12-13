@@ -138,8 +138,8 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
         busy: false,
     }));
 
+    let intro = gtk::Box::new(gtk::Orientation::Vertical, 10);
     if first {
-        let intro = gtk::Box::new(gtk::Orientation::Vertical, 10);
         intro.set_margin_start(22);
         intro.set_margin_end(22);
         intro.set_margin_top(12);
@@ -153,6 +153,10 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
 
     // The form, swapped for the result once connected.
     let stack = gtk::Stack::builder().transition_type(gtk::StackTransitionType::Crossfade).vhomogeneous(false).build();
+    {
+        let intro = intro.clone();
+        stack.connect_visible_child_name_notify(move |s| intro.set_visible(s.visible_child_name().as_deref() != Some("result")));
+    }
     let form_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
     stack.add_named(&form_box, Some("form"));
     body.append(&stack);
@@ -498,7 +502,9 @@ fn connect_now(ctx: &Rc<Ctx>, base: String, method: AuthMethod, token_id: String
                 match cert {
                     Ok(info) => {
                         let c2 = ctx.clone();
+                        crate::debug("setup: asking to trust the certificate");
                         trust_dialog(&ctx.win, &info.clone(), changed, move || {
+                            crate::debug("setup: certificate trusted");
                             {
                                 let mut s = c2.st.borrow_mut();
                                 s.pinned_host = info.host.clone();
@@ -512,11 +518,13 @@ fn connect_now(ctx: &Rc<Ctx>, base: String, method: AuthMethod, token_id: String
                 return;
             }
             Err(e) => {
+                crate::debug(&format!("setup: realms failed: {e}"));
                 (ctx.set_busy)(false);
                 (ctx.show_error)(Some(error_message(&e, &host, None)));
                 return;
             }
         }
+        crate::debug("setup: realms ok");
         // 2. Sign in.
         match method {
             AuthMethod::Token => {
@@ -645,6 +653,9 @@ fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, exist
     });
     result_box.append(&save);
     stack.set_visible_child_name("result");
+    if std::env::var("PROXCTRL_TEST_SETUP").is_ok() {
+        glib::timeout_add_local_once(std::time::Duration::from_millis(1500), move || save.emit_clicked());
+    }
 }
 
 /// Reads version, permissions and the node or cluster name (finish in SetupScreen.kt).
@@ -692,6 +703,7 @@ fn trust_dialog(win: &Window, cert: &tls::CertInfo, changed: bool, on_trust: imp
     d.set_response_appearance("ok", if changed { adw::ResponseAppearance::Destructive } else { adw::ResponseAppearance::Suggested });
     d.set_close_response("cancel");
     d.connect_response(None, move |_, r| {
+        crate::debug(&format!("setup: trust dialog answered {r}"));
         if r == "ok" {
             on_trust();
         }

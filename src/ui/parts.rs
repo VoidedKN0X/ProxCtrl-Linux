@@ -583,7 +583,7 @@ pub fn line_chart(times: Vec<i64>, series: Vec<Series>, format: impl Fn(f64) -> 
 pub fn sparkline(title: &str, series: Vec<Series>, format: impl Fn(f64) -> String, top: Option<f64>) -> gtk::Box {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    head.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).css_classes(["caption", "muted"]).build());
+    head.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
     for (i, s) in series.iter().enumerate() {
         if series.len() > 1 {
             head.append(&key_swatch(i));

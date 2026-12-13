@@ -113,10 +113,39 @@ impl Window {
             crate::data::session::changed();
         });
         crate::ui::lock::start_confirm_channel();
+        if std::env::var("PROXCTRL_DEBUG").as_deref() == Ok("size") {
+            let w = self.clone();
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_secs(4), move || w.report_wide());
+        }
         if crate::data::lock::enabled() && !crate::data::lock::is_open() {
             crate::ui::lock::lock_screen(self);
         } else {
             crate::data::session::refresh_access();
+        }
+    }
+
+    /// Debugging aid (PROXCTRL_DEBUG=size): lists the deepest widgets wider than a phone screen.
+    pub fn report_wide(&self) {
+        fn walk(w: &gtk::Widget, depth: usize, out: &mut Vec<String>) -> bool {
+            let (min, _, _, _) = w.measure(gtk::Orientation::Horizontal, -1);
+            let mut child_wide = false;
+            let mut c = w.first_child();
+            while let Some(ch) = c {
+                if walk(&ch, depth + 1, out) {
+                    child_wide = true;
+                }
+                c = ch.next_sibling();
+            }
+            if min > 360 && !child_wide {
+                let text = w.downcast_ref::<gtk::Label>().map(|l| l.label().to_string()).unwrap_or_default();
+                out.push(format!("{} {} min={} {:?} {}", depth, w.type_().name(), min, w.css_classes(), text));
+            }
+            min > 360
+        }
+        let mut out = vec![];
+        walk(self.0.win.upcast_ref(), 0, &mut out);
+        for l in out {
+            eprintln!("wide: {l}");
         }
     }
 
