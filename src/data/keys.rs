@@ -43,8 +43,12 @@ fn block<T: Send + 'static>(fut: impl std::future::Future<Output = T> + Send + '
     }
 }
 
+static GETTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// The key `kind`, made (and stored) the first time when `create`. None when the keyring can't be used.
 pub fn get(kind: &'static str, create: bool) -> Option<[u8; 32]> {
+    // One lookup at a time: two stores loading at once must not each make (and store) a key.
+    let _one_at_a_time = GETTING.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(k) = CACHE.lock().ok().and_then(|c| c.as_ref().and_then(|m| m.get(kind).copied())) {
         return Some(k);
     }
