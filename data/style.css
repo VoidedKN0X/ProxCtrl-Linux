@@ -108,3 +108,16 @@ textview.console-text, textview.console-text text { font-family: monospace; font
 .task-filter.selected { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 textview.task-log, textview.task-log text { background: transparent; font-size: 0.78em; }
 .push-commands { font-size: 0.78em; padding: 10px; border-radius: 8px; background: var(--ctrl-raised); }
+/* overview+node */
+.ov-node { margin: 8px 12px 10px 12px; }
+.ov-display { font-size: 2.2em; font-weight: 800; letter-spacing: -0.02em; }
+.ov-readout { font-family: monospace; font-size: 1.35em; font-weight: 700; }
+.ov-guests-button { margin: 14px 12px 0 12px; padding: 10px; border-radius: 14px; }
+.hero .muted { color: color-mix(in srgb, var(--accent-fg-color) 70%, transparent); }
+.status-dot.big-dot { min-width: 12px; min-height: 12px; border-radius: 3px; }
+row.critical-title .title { color: var(--error-color); }
+row.warning-title .title { color: var(--ctrl-warning); }
+row.accent-title .title { color: var(--ctrl-accent-text); }
+row.failed-row .subtitle { color: var(--error-color); }
+row.mono-subtitle .subtitle { font-family: monospace; }
+row.warning-icon image:first-child { color: var(--ctrl-warning); }
