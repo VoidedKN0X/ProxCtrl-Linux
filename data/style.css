@@ -124,3 +124,22 @@ row.warning-icon image:first-child { color: var(--ctrl-warning); }
 /* create */
 row.snapshot-now .title, row.snapshot-now label.title { color: var(--ctrl-accent-text); font-weight: 600; }
 row.accent-text .title { color: var(--ctrl-accent-text); }
+/* guests */
+.guest-list, .guest-list > row { background: transparent; }
+.guest-list > row { padding: 0; }
+.guest-row { padding: 12px 18px; }
+.guest-row-compact { padding: 8px 18px; }
+.guest-summary { padding: 4px 18px; }
+.guest-list > row.guest-selected { background: color-mix(in srgb, var(--accent-bg-color) 12%, transparent); }
+.guest-badge { border-radius: 12px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.guest-header { margin: 8px 18px; }
+.page-note { margin: 6px 22px; }
+.fab { min-width: 56px; min-height: 56px; border-radius: 18px; background: var(--accent-bg-color); color: var(--accent-fg-color); padding: 0; }
+.bulk-action, .power-button { min-height: 56px; padding: 6px 4px; border-radius: 16px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.console-button { min-height: 44px; border-radius: 16px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.usage-line { padding: 10px 16px; }
+.notes-body { padding: 10px 16px; }
+.md-code { padding: 10px; border-radius: 8px; background: var(--ctrl-raised); font-size: 0.85em; }
+.accent-row { color: var(--ctrl-accent-text); }
+.menu-item { padding: 8px 10px; }
+.tag-button { padding: 2px 4px; min-height: 0; }

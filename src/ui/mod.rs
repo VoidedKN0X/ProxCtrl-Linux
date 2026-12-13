@@ -68,6 +68,11 @@ pub fn open_target(win: &Window, target: &str) {
         "wol" => node::open_wol(win),
         "create" => create::open(win),
         "create-lxc" | "create-vm" | "snapshots" | "backups" => create::open_test_target(win, parts[0], parts.get(1).and_then(|x| x.parse().ok())),
+        "guest-options" | "guest-agent" | "guest-cloudinit" | "guest-firewall" => {
+            if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
+                guests::open_sub_by_vmid(win, v, parts[0].trim_start_matches("guest-"));
+            }
+        }
         "guest" => {
             if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
                 guests::open_guest_by_vmid(win, v);

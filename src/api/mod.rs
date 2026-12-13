@@ -15,6 +15,7 @@ pub mod backup_jobs;
 pub mod cluster;
 pub mod backups;
 pub mod create;
+pub mod guests;
 pub mod json;
 pub mod node;
 pub mod overview;
