@@ -94,3 +94,12 @@ progressbar.ctrl-progress.idle progress { background: var(--ctrl-stopped); }
 textview.console-text, textview.console-text text { font-family: monospace; font-size: 0.85em; background: #000000; color: #F4F5F7; }
 .ctrl-tabbar viewswitcher button { padding-left: 4px; padding-right: 4px; min-width: 56px; }
 .ctrl-tabbar viewswitcher button label { font-size: 0.82em; }
+/* console */
+.console-page, .console-page headerbar { background: #000000; color: #F4F5F7; }
+.console-page headerbar button, .console-page headerbar label { color: #F4F5F7; }
+.console-card { background: #1A1B1F; color: #F4F5F7; border-radius: 22px; padding: 20px; margin: 24px; border: 1px solid #1F2025; }
+.console-card button.pill { background: #26272D; color: #F4F5F7; }
+.console-note { background: #1A1B1F; color: #F4F5F7; padding: 4px 4px 4px 12px; }
+.console-textpanel { background: #0D0F12; color: #ECEEF2; }
+.console-textpanel button { color: #ECEEF2; }
+.console-textpanel .dim-label { color: #9AA0AA; }

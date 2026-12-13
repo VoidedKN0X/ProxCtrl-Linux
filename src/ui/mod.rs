@@ -37,6 +37,15 @@ pub fn open_target(win: &Window, target: &str) {
         }
         "templates" | "disks" | "zfs" | "iso-upload" => storage::open_on_first_node(win, parts[0]),
         "backup-jobs" => storage::jobs::open(win),
+        // Testing hooks: shell/<node>, console/lxc/<node>/<vmid>, console/qemu/<node>/<vmid>[/serial0].
+        "shell" if parts.len() == 2 => console::open(win, console::Target::NodeShell { node: parts[1].into() }, parts[1]),
+        "console" if parts.len() >= 4 => {
+            if let Ok(vmid) = parts[3].parse::<i64>() {
+                let node = parts[2].to_string();
+                let target = if parts[1] == "lxc" { console::Target::Container { node, vmid } } else { console::Target::Vm { node, vmid, serial: parts.get(4).map(|s| s.to_string()) } };
+                console::open(win, target, parts[3]);
+            }
+        }
         "guest" => {
             if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
                 guests::open_guest_by_vmid(win, v);
