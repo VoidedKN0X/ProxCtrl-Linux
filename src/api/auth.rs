@@ -9,10 +9,7 @@ use super::{PveError, json::J};
 #[derive(Clone, Debug, Default)]
 pub struct Realm {
     pub realm: String,
-    pub kind: String,
     pub comment: String,
-    pub tfa: String,
-    pub default: bool,
 }
 
 impl Realm {
@@ -28,7 +25,6 @@ pub struct Ticket {
     pub csrf: String,
     /// The account needs a second factor; `ticket` is the challenge for [finish_tfa].
     pub need_tfa: bool,
-    pub cluster_name: String,
 }
 
 fn check_url(base: &str) -> Result<url::Url, PveError> {
@@ -45,7 +41,7 @@ pub async fn realms(http: &reqwest::Client, base: &str) -> Result<Vec<Realm>, Pv
         .iter()
         .filter_map(|v| {
             let realm = v.s("realm")?;
-            Some(Realm { realm, kind: v.s("type").unwrap_or_default(), comment: v.s("comment").unwrap_or_default(), tfa: v.s("tfa").unwrap_or_default(), default: v.i("default").unwrap_or(0) != 0 })
+            Some(Realm { realm, comment: v.s("comment").unwrap_or_default() })
         })
         .collect())
 }
@@ -73,7 +69,6 @@ async fn post_ticket(http: &reqwest::Client, base: &str, fields: &[(&str, &str)]
         ticket: d.s("ticket").unwrap_or_default(),
         csrf: d.s("CSRFPreventionToken").unwrap_or_default(),
         need_tfa: d.i("NeedTFA").unwrap_or(0) != 0,
-        cluster_name: d.s("clustername").unwrap_or_default(),
     })
 }
 

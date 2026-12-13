@@ -14,7 +14,6 @@ struct Inner {
     win: adw::ApplicationWindow,
     nav: adw::NavigationView,
     toasts: adw::ToastOverlay,
-    overlay: gtk::Overlay,
     tabs: RefCell<Option<adw::ViewStack>>,
 }
 
@@ -55,7 +54,7 @@ impl Window {
                 crate::ui::lock::on_background();
             }
         });
-        let this = Self(Rc::new(Inner { win, nav, toasts, overlay, tabs: RefCell::new(None) }));
+        let this = Self(Rc::new(Inner { win, nav, toasts, tabs: RefCell::new(None) }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         this
     }
@@ -71,10 +70,6 @@ impl Window {
     }
     pub fn nav(&self) -> &adw::NavigationView {
         &self.0.nav
-    }
-    /// The layer over everything (the easter egg plays there).
-    pub fn overlay(&self) -> &gtk::Overlay {
-        &self.0.overlay
     }
     pub fn push(&self, p: &adw::NavigationPage) {
         self.0.nav.push(p);

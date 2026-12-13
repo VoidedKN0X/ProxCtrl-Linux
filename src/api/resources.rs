@@ -116,75 +116,10 @@ pub fn split_tags(s: &str) -> Vec<String> {
     s.split([';', ',', ' ']).map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect()
 }
 
-/// A node from /cluster/resources?type=node.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
-pub struct NodeRes {
-    pub node: String,
-    /// online, offline, unknown.
-    pub status: String,
-    pub cpu: f64,
-    pub max_cpu: f64,
-    pub mem: i64,
-    pub max_mem: i64,
-    pub disk: i64,
-    pub max_disk: i64,
-    pub uptime: i64,
-}
-
-/// A storage on a node from /cluster/resources?type=storage.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Default)]
-pub struct StorageRes {
-    pub storage: String,
-    pub node: String,
-    pub status: String,
-    pub disk: i64,
-    pub max_disk: i64,
-    pub content: Vec<String>,
-    pub plugin: String,
-    pub shared: bool,
-}
-
 /// Every container and VM of the cluster.
 pub async fn guests(pve: &Pve) -> Result<Vec<Guest>, PveError> {
     let v = pve.get_q("/cluster/resources", &[("type", "vm")]).await?;
     Ok(v.items().iter().filter_map(Guest::from).collect())
-}
-
-pub async fn nodes(pve: &Pve) -> Result<Vec<NodeRes>, PveError> {
-    let v = pve.get_q("/cluster/resources", &[("type", "node")]).await?;
-    Ok(v.items()
-        .iter()
-        .filter(|r| r.s("type").as_deref() == Some("node"))
-        .map(|r| NodeRes {
-            node: r.s("node").unwrap_or_default(),
-            status: r.s("status").unwrap_or_else(|| "unknown".into()),
-            cpu: r.f("cpu").unwrap_or(0.0),
-            max_cpu: r.f("maxcpu").unwrap_or(0.0),
-            mem: r.f("mem").unwrap_or(0.0) as i64,
-            max_mem: r.f("maxmem").unwrap_or(0.0) as i64,
-            disk: r.f("disk").unwrap_or(0.0) as i64,
-            max_disk: r.f("maxdisk").unwrap_or(0.0) as i64,
-            uptime: r.f("uptime").unwrap_or(0.0) as i64,
-        })
-        .collect())
-}
-
-pub async fn storages(pve: &Pve) -> Result<Vec<StorageRes>, PveError> {
-    let v = pve.get_q("/cluster/resources", &[("type", "storage")]).await?;
-    Ok(v.items()
-        .iter()
-        .filter(|r| r.s("type").as_deref() == Some("storage"))
-        .map(|r| StorageRes {
-            storage: r.s("storage").unwrap_or_default(),
-            node: r.s("node").unwrap_or_default(),
-            status: r.s("status").unwrap_or_default(),
-            disk: r.f("disk").unwrap_or(0.0) as i64,
-            max_disk: r.f("maxdisk").unwrap_or(0.0) as i64,
-            content: r.s("content").unwrap_or_default().split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect(),
-            plugin: r.s("plugintype").unwrap_or_default(),
-            shared: r.i("shared").unwrap_or(0) != 0,
-        })
-        .collect())
 }
 
 /// The node names (GET /nodes), sorted, online ones first.

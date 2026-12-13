@@ -70,9 +70,6 @@ impl Server {
     pub fn display_name(&self) -> String {
         if self.name.trim().is_empty() { self.host() } else { self.name.clone() }
     }
-    pub fn parsed_url(&self) -> Option<url::Url> {
-        url::Url::parse(&self.url).ok()
-    }
 }
 
 /// Secrets for one server, held in memory only while needed.
@@ -134,9 +131,6 @@ pub mod address {
         Some(format!("{scheme}://{host}{port_part}"))
     }
 
-    pub fn is_plain_http(input: &str) -> bool {
-        input.trim().to_lowercase().starts_with("http://")
-    }
 }
 
 // ---------------------------------------------------------------- storage

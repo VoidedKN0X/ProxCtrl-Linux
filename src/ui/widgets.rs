@@ -94,9 +94,6 @@ impl Group {
             self.list.remove(&c);
         }
     }
-    pub fn is_empty(&self) -> bool {
-        self.list.first_child().is_none()
-    }
     /// Hides the whole group (label, list and footer).
     pub fn set_visible(&self, v: bool) {
         self.root.set_visible(v);
@@ -244,49 +241,6 @@ pub fn confirm(win: &Window, title: &str, body: Option<&str>, confirm_label: &st
         }
     });
     d.present(Some(win.widget()));
-}
-
-/// Like [confirm], with check boxes (e.g. "Also delete the files"); `on` gets their states.
-pub fn confirm_checks(win: &Window, title: &str, body: Option<&str>, checks: Vec<(String, bool)>, confirm_label: &str, destructive: bool, on: impl Fn(Vec<bool>) + 'static) {
-    let d = adw::AlertDialog::new(Some(title), body);
-    let b = gtk::Box::new(gtk::Orientation::Vertical, 4);
-    let boxes: Vec<gtk::CheckButton> = checks.iter().map(|(l, v)| gtk::CheckButton::builder().label(l).active(*v).build()).collect();
-    for c in &boxes {
-        if let Some(l) = c.child().and_downcast::<gtk::Label>() {
-            l.set_wrap(true);
-        }
-        b.append(c);
-    }
-    d.set_extra_child(Some(&b));
-    d.add_responses(&[("cancel", t("Cancel")), ("ok", confirm_label)]);
-    d.set_response_appearance("ok", if destructive { adw::ResponseAppearance::Destructive } else { adw::ResponseAppearance::Suggested });
-    d.set_default_response(Some("cancel"));
-    d.set_close_response("cancel");
-    d.connect_response(None, move |_, r| {
-        if r == "ok" {
-            on(boxes.iter().map(|c| c.is_active()).collect());
-        }
-    });
-    d.present(Some(win.widget()));
-}
-
-/// Asks for a line of text.
-pub fn prompt(win: &Window, title: &str, body: Option<&str>, initial: &str, placeholder: &str, confirm_label: &str, purpose: gtk::InputPurpose, on: impl Fn(String) + 'static) {
-    let d = adw::AlertDialog::new(Some(title), body);
-    let e = gtk::Entry::builder().text(initial).placeholder_text(placeholder).input_purpose(purpose).activates_default(true).build();
-    d.set_extra_child(Some(&e));
-    d.add_responses(&[("cancel", t("Cancel")), ("ok", confirm_label)]);
-    d.set_response_appearance("ok", adw::ResponseAppearance::Suggested);
-    d.set_default_response(Some("ok"));
-    d.set_close_response("cancel");
-    let e2 = e.clone();
-    d.connect_response(None, move |_, r| {
-        if r == "ok" {
-            on(e2.text().to_string());
-        }
-    });
-    d.present(Some(win.widget()));
-    e.grab_focus();
 }
 
 /// A message with an OK button.
@@ -484,17 +438,6 @@ pub fn spawn<T: Send + 'static>(win: &Window, fut: impl Future<Output = anyhow::
             Ok(v) => ok(v),
             Err(e) => w.toast(&crate::ui::util::humanize(&e)),
         }
-    });
-}
-
-/// Like [spawn], with a toast `done` on success.
-pub fn act(win: &Window, fut: impl Future<Output = anyhow::Result<()>> + Send + 'static, done: &str, after: impl FnOnce() + 'static) {
-    let (w, done) = (win.clone(), done.to_string());
-    spawn(win, fut, move |_| {
-        if !done.is_empty() {
-            w.toast(&done);
-        }
-        after();
     });
 }
 

@@ -101,13 +101,6 @@ impl PveError {
         }
         PveError::Unreachable(if e.is_timeout() { "timeout".into() } else if e.is_connect() { "connect".into() } else { "io".into() })
     }
-    /// Proxmox's own explanation, if any.
-    pub fn detail(&self) -> Option<&str> {
-        match self {
-            PveError::Unauthorized(d) | PveError::Forbidden(d) | PveError::NotProxmox(d) | PveError::Server(_, d) => d.as_deref(),
-            _ => None,
-        }
-    }
 }
 
 /// A certificate problem somewhere in `e`'s causes.
@@ -467,7 +460,3 @@ pub fn seg(s: &str) -> String {
     percent_encoding::utf8_percent_encode(s, percent_encoding::NON_ALPHANUMERIC).to_string()
 }
 
-/// Percent-encodes a query value.
-pub fn enc(s: &str) -> String {
-    url::form_urlencoded::byte_serialize(s.as_bytes()).collect()
-}

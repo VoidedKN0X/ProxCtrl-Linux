@@ -126,11 +126,11 @@ fn guest_row(win: &Window, g: &Guest) -> adw::ActionRow {
     r.add_prefix(&gtk::Label::builder().label(g.vmid.to_string()).css_classes(["mono", "muted"]).build());
     let paused = g.status == "paused" || g.status == "suspended";
     let (label, css) = if g.is_running() {
-        (t("Run"), "accent-text")
+        (t("state|Run"), "accent-text")
     } else if paused {
-        (t("Pause"), "warning-text")
+        (t("state|Pause"), "warning-text")
     } else {
-        (t("Stop"), "muted")
+        (t("state|Stop"), "muted")
     };
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 6);
     row.append(&parts::status_dot(&g.status));

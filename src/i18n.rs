@@ -35,9 +35,10 @@ fn table() -> &'static HashMap<&'static str, &'static str> {
     })
 }
 
-/// The text in the phone's language.
+/// The text in the phone's language. "context|Text" tells apart two meanings of the same English
+/// word (a state "Stop" and the action "Stop"); without a translation it shows as "Text".
 pub fn t(s: &'static str) -> &'static str {
-    table().get(s).copied().unwrap_or(s)
+    table().get(s).copied().unwrap_or_else(|| s.split_once('|').map(|(_, rest)| rest).unwrap_or(s))
 }
 
 /// A translated sentence with values: `{name}` placeholders, filled by name.

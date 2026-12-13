@@ -26,11 +26,6 @@ impl Access {
     pub fn major(&self) -> u32 {
         self.version.split('.').next().and_then(|v| v.parse().ok()).unwrap_or(0)
     }
-    /// (major, minor), e.g. (9, 1).
-    pub fn version_pair(&self) -> (u32, u32) {
-        let mut it = self.version.split('.').map(|x| x.parse::<u32>().unwrap_or(0));
-        (it.next().unwrap_or(0), it.next().unwrap_or(0))
-    }
 }
 
 thread_local! {

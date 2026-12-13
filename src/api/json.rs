@@ -17,10 +17,6 @@ pub trait J {
     fn o(&self, key: &str) -> &Value;
     /// The array at `key`, or empty.
     fn a(&self, key: &str) -> &[Value];
-    /// The strings in the array at `key`.
-    fn strs(&self, key: &str) -> Vec<String>;
-    /// The numbers in the array at `key`.
-    fn ints(&self, key: &str) -> Vec<i64>;
     /// This value's elements when it's an array (or empty).
     fn items(&self) -> &[Value];
 }
@@ -83,12 +79,6 @@ impl J for Value {
             _ => &[],
         }
     }
-    fn strs(&self, key: &str) -> Vec<String> {
-        self.a(key).iter().filter_map(as_s).collect()
-    }
-    fn ints(&self, key: &str) -> Vec<i64> {
-        self.a(key).iter().filter_map(as_i).collect()
-    }
     fn items(&self) -> &[Value] {
         match self {
             Value::Array(a) => a,
@@ -97,11 +87,3 @@ impl J for Value {
     }
 }
 
-/// `v` with `key` set to `value` (for sending a resource back with one field changed).
-pub fn with(v: &Value, key: &str, value: Value) -> Value {
-    let mut out = v.clone();
-    if let Value::Object(m) = &mut out {
-        m.insert(key.to_string(), value);
-    }
-    out
-}

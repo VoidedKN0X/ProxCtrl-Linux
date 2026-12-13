@@ -35,19 +35,9 @@ pub fn bytes(n: i64) -> String {
     decimal(&s)
 }
 
-/// Bytes per second.
-pub fn rate(bps: f64) -> String {
-    format!("{}/s", bytes(bps.max(0.0) as i64))
-}
-
 /// 0.0–1.0 → 0–100.
 pub fn percent(fraction: f64) -> i64 {
     (fraction * 100.0).round().clamp(0.0, 100.0) as i64
-}
-
-/// "42 %"-style, as on Android ("42%").
-pub fn pct(fraction: f64) -> String {
-    format!("{}%", percent(fraction))
 }
 
 /// Cores without a pointless ".0": 4, 0.5.
@@ -78,22 +68,6 @@ pub fn uptime(seconds: i64) -> String {
         format!("{m}{mm}")
     } else {
         format!("{s}{ss}")
-    }
-}
-
-/// A duration in seconds: "1m 20s", "3h 2m".
-pub fn duration(seconds: i64) -> String {
-    let s = seconds.max(0);
-    let (h, m, sec) = (s / 3600, (s % 3600) / 60, s % 60);
-    let (dd, hh, mm, ss) = (t("d"), t("h"), t("m"), t("s"));
-    if s >= 86_400 {
-        format!("{}{dd} {}{hh}", s / 86_400, (s % 86_400) / 3600)
-    } else if h > 0 {
-        format!("{h}{hh} {m}{mm}")
-    } else if m > 0 {
-        format!("{m}{mm} {sec}{ss}")
-    } else {
-        format!("{sec}{ss}")
     }
 }
 

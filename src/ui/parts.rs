@@ -4,7 +4,7 @@
 //! Proxmox task, the typed confirmation for dangerous actions, usage bars, the offline and connection
 //! banners, polling while a screen is on screen, and the charts.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::future::Future;
 use std::rc::Rc;
 
@@ -641,5 +641,3 @@ pub fn card() -> gtk::Box {
     b
 }
 
-/// Watches something in a RefCell-held state for screens that keep their data between refreshes.
-pub type Shared<T> = Rc<RefCell<T>>;
