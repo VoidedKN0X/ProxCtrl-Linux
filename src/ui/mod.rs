@@ -30,6 +30,13 @@ pub fn open_target(win: &Window, target: &str) {
         "servers" => settings::open_servers(win),
         "notifications" => settings::open_notifications(win),
         "add-server" => setup::open_add(win),
+        "storage-content" => {
+            if let Some(id) = parts.get(1) {
+                storage::open_content_by_id(win, id);
+            }
+        }
+        "templates" | "disks" | "zfs" | "iso-upload" => storage::open_on_first_node(win, parts[0]),
+        "backup-jobs" => storage::jobs::open(win),
         "guest" => {
             if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
                 guests::open_guest_by_vmid(win, v);
