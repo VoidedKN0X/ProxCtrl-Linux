@@ -6,8 +6,9 @@ set -eu
 cd "$(dirname "$0")/.."
 PHONE="${PHONE:-user@172.16.42.1}"
 SSH_OPTS="${SSH_OPTS:-}"
-sh scripts/build-phone.sh --release
-tar -cf - -C target/aarch64-unknown-linux-musl/release proxctrl -C "$PWD/data" com.vknxworks.ProxCtrl.desktop -C "$PWD/data/icons" com.vknxworks.ProxCtrl.png |
+PROFILE="${PROFILE:-release}"
+sh scripts/build-phone.sh --profile "$PROFILE"
+tar -cf - -C target/aarch64-unknown-linux-musl/"$PROFILE" proxctrl -C "$PWD/data" com.vknxworks.ProxCtrl.desktop -C "$PWD/data/icons" com.vknxworks.ProxCtrl.png |
 ssh $SSH_OPTS "$PHONE" 'set -e
   d=$(mktemp -d); tar -xf - -C "$d"
   mkdir -p ~/.local/bin ~/.local/share/applications ~/.local/share/icons/hicolor/256x256/apps
