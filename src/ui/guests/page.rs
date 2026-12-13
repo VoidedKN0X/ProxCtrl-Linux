@@ -417,7 +417,7 @@ impl Page {
             let disk_total = if lxc { st.max_disk } else { g.map(|g| g.max_disk).filter(|v| *v > 0).unwrap_or(st.max_disk) };
             let disk_fr = (disk_used > 0 && disk_total > 0).then(|| disk_used as f64 / disk_total as f64);
             let grp = Group::new(Some(t("Overview")));
-            let cpu_v = if running { f("{a0}%% of {a1} cores", &[("a0", &fmt::percent(st.cpu)), ("a1", &fmt::cores(st.cpus))]).replace("%%", "%") } else { t("—").into() };
+            let cpu_v = if running { f("{a0}% of {a1} cores", &[("a0", &fmt::percent(st.cpu)), ("a1", &fmt::cores(st.cpus))]) } else { t("—").into() };
             grp.add(&usage_line(t("CPU"), &cpu_v, running.then_some(st.cpu), 101));
             let mem_fr = (running && st.max_mem > 0).then(|| st.mem as f64 / st.max_mem as f64);
             let mem_v = if running { f("{a0} of {a1}", &[("a0", &fmt::bytes(st.mem)), ("a1", &fmt::bytes(st.max_mem))]) } else { fmt::bytes(st.max_mem) };

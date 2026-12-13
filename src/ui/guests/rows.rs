@@ -58,7 +58,7 @@ pub fn action_icon(a: PowerAction) -> &'static str {
 /// "42%" (Android "%1$d%%").
 pub fn pct(fraction: Option<f64>) -> String {
     match fraction {
-        Some(fr) => f("{a0}%%", &[("a0", &fmt::percent(fr))]).replace("%%", "%"),
+        Some(fr) => f("{a0}%", &[("a0", &fmt::percent(fr))]),
         None => t("—").to_string(),
     }
 }
