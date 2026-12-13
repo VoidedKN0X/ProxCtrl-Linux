@@ -1,0 +1,439 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Saved Proxmox servers (Server.kt, ServerStore.kt). The list is a JSON file in ~/.config/proxctrl.
+//! Server settings are plain; every secret (token secret, password, ticket, CSRF token) is AES-GCM
+//! encrypted with the credentials key from the keyring, and with the app lock on (and "Background
+//! checks while locked" off) also sealed with the lock's vault key first. While locked, sealed secrets
+//! read as empty.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashSet};
+use std::rc::Rc;
+use std::sync::Mutex;
+
+use serde::{Deserialize, Serialize};
+
+use crate::data::{keys, lock, prefs};
+use crate::i18n::t;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+pub enum AuthMethod {
+    /// An API token: "Authorization: PVEAPIToken=<id>=<secret>".
+    #[default]
+    #[serde(rename = "TOKEN")]
+    Token,
+    /// A password session: the PVEAuthCookie ticket plus CSRFPreventionToken on writes.
+    #[serde(rename = "TICKET")]
+    Ticket,
+}
+
+/// A saved Proxmox server (a single node or a cluster). Secrets are never part of it.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Server {
+    pub id: String,
+    /// What the user calls it; defaults to the cluster or node name.
+    pub name: String,
+    /// Base address without a path, e.g. https://192.168.1.10:8006.
+    pub url: String,
+    pub auth: AuthMethod,
+    /// Token ID for Token, e.g. proxctrl@pve!phone.
+    pub token_id: String,
+    /// user@realm for Ticket.
+    pub username: String,
+    /// SHA-256 (hex, lower case) of the pinned self-signed certificate; "" when trusted normally.
+    pub cert_pin: String,
+    /// Hide and refuse every action that changes something on this server.
+    pub read_only: bool,
+    /// The account needs a second factor to sign in, so an expired session can't be renewed silently.
+    pub uses_tfa: bool,
+    /// Last seen Proxmox VE version, e.g. 9.1.4.
+    pub pve_version: String,
+}
+
+impl Server {
+    pub fn host(&self) -> String {
+        url::Url::parse(&self.url).ok().and_then(|u| u.host_str().map(|h| h.trim_matches(|c| c == '[' || c == ']').to_string())).unwrap_or_else(|| self.url.clone())
+    }
+    /// The user this server's API calls run as (the token ID for tokens).
+    pub fn auth_id(&self) -> &str {
+        if self.auth == AuthMethod::Token { &self.token_id } else { &self.username }
+    }
+    /// Plain HTTP (a reverse proxy on the home network): the login and everything else travel unencrypted.
+    pub fn is_plain_http(&self) -> bool {
+        self.url.to_lowercase().starts_with("http://")
+    }
+    /// First letter shown in the profile picture.
+    pub fn initial(&self) -> String {
+        let n = if self.name.trim().is_empty() { self.host() } else { self.name.clone() };
+        n.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or_default()
+    }
+    pub fn display_name(&self) -> String {
+        if self.name.trim().is_empty() { self.host() } else { self.name.clone() }
+    }
+    pub fn parsed_url(&self) -> Option<url::Url> {
+        url::Url::parse(&self.url).ok()
+    }
+}
+
+/// Secrets for one server, held in memory only while needed.
+#[derive(Clone, Default, PartialEq, Eq)]
+pub struct Secrets {
+    pub token_secret: String,
+    pub password: String,
+    pub ticket: String,
+    pub csrf: String,
+    /// When the ticket was issued (Unix ms). Proxmox tickets are valid for 2 hours.
+    pub ticket_issued_at: i64,
+}
+
+impl std::fmt::Debug for Secrets {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Secrets(redacted)")
+    }
+}
+
+pub mod address {
+    pub const DEFAULT_PORT: u16 = 8006;
+
+    /// What the user typed → a base URL (ServerAddress.normalize). No scheme and no port means a Proxmox
+    /// node on its usual port 8006, always HTTPS. An explicit https:// address without a port keeps 443
+    /// (a reverse proxy). An explicit http:// address is kept as typed, port 80 by default; it's only used
+    /// after the "unencrypted connection" warning. Paths are dropped. None for unusable input.
+    pub fn normalize(input: &str) -> Option<String> {
+        let text = input.trim().trim_end_matches('/');
+        if text.is_empty() {
+            return None;
+        }
+        let lower = text.to_lowercase();
+        let http = lower.starts_with("http://");
+        let has_scheme = http || lower.starts_with("https://");
+        if !has_scheme && text.contains("://") {
+            return None;
+        }
+        let with_scheme = if has_scheme { text.to_string() } else { format!("https://{text}") };
+        let parsed = url::Url::parse(&with_scheme).ok()?;
+        let host = parsed.host_str()?.to_string();
+        if host.is_empty() {
+            return None;
+        }
+        let authority = with_scheme.split("://").nth(1)?.split('/').next()?.to_string();
+        let after_bracket = authority.rsplit(']').next().unwrap_or(&authority);
+        let typed_port = after_bracket.contains(':');
+        let port = if typed_port {
+            parsed.port_or_known_default()?
+        } else if http {
+            80
+        } else if has_scheme {
+            443
+        } else {
+            DEFAULT_PORT
+        };
+        let scheme = if http { "http" } else { "https" };
+        let default = if http { 80 } else { 443 };
+        let port_part = if port == default { String::new() } else { format!(":{port}") };
+        Some(format!("{scheme}://{host}{port_part}"))
+    }
+
+    pub fn is_plain_http(input: &str) -> bool {
+        input.trim().to_lowercase().starts_with("http://")
+    }
+}
+
+// ---------------------------------------------------------------- storage
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default, rename_all = "camelCase")]
+struct StoredSecrets {
+    token: String,
+    password: String,
+    ticket: String,
+    csrf: String,
+    ticket_at: i64,
+}
+
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(default)]
+struct File {
+    servers: Vec<Server>,
+    secrets: BTreeMap<String, StoredSecrets>,
+}
+
+static FILE_LOCK: Mutex<()> = Mutex::new(());
+/// Servers in read-only mode right now, for the HTTP client on any thread.
+static READ_ONLY: Mutex<Option<HashSet<String>>> = Mutex::new(None);
+
+fn path() -> std::path::PathBuf {
+    prefs::dir().join("servers.json")
+}
+
+fn read_file() -> File {
+    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+fn write_file(f: &File) -> anyhow::Result<()> {
+    let p = path();
+    if let Some(d) = p.parent() {
+        std::fs::create_dir_all(d)?;
+    }
+    let tmp = p.with_extension("json.tmp");
+    std::fs::write(&tmp, serde_json::to_vec_pretty(f)?)?;
+    std::fs::rename(&tmp, &p)?;
+    sync_read_only(&f.servers);
+    Ok(())
+}
+
+fn sync_read_only(list: &[Server]) {
+    if let Ok(mut r) = READ_ONLY.lock() {
+        *r = Some(list.iter().filter(|s| s.read_only).map(|s| s.id.clone()).collect());
+    }
+}
+
+/// Whether `id` is in read-only mode now (any thread). Read on every request, so switching read-only
+/// on also stops clients a screen is still holding.
+pub fn is_read_only(id: &str) -> bool {
+    {
+        if let Ok(r) = READ_ONLY.lock() {
+            if let Some(set) = r.as_ref() {
+                return set.contains(id);
+            }
+        }
+    }
+    let f = read_file();
+    sync_read_only(&f.servers);
+    f.servers.iter().any(|s| s.id == id && s.read_only)
+}
+
+/// Whether secrets are sealed with the app lock when saved: lock on, background checks off.
+pub fn seal_policy() -> bool {
+    lock::enabled() && !prefs::read().background_checks
+}
+
+fn enc(plain: &str, seal: bool) -> anyhow::Result<String> {
+    if plain.is_empty() {
+        return Ok(String::new());
+    }
+    let inner = if seal { lock::seal(plain).ok_or_else(|| anyhow::Error::new(Locked))? } else { plain.to_string() };
+    keys::encrypt_secret(&inner)
+}
+
+fn dec(stored: &str) -> String {
+    let inner = keys::decrypt_secret(stored);
+    if lock::is_sealed(&inner) { lock::open(&inner).unwrap_or_default() } else { inner }
+}
+
+fn sealed_as(s: &StoredSecrets, seal: bool) -> bool {
+    [&s.token, &s.password, &s.ticket, &s.csrf].iter().filter(|e| !e.is_empty()).all(|e| lock::is_sealed(&keys::decrypt_secret(e)) == seal)
+}
+
+fn has_sealed(f: &File) -> bool {
+    f.secrets.values().any(|s| [&s.token, &s.password, &s.ticket, &s.csrf].iter().any(|e| !e.is_empty() && lock::is_sealed(&keys::decrypt_secret(e))))
+}
+
+fn encode_secrets(s: &Secrets, seal: bool) -> anyhow::Result<StoredSecrets> {
+    Ok(StoredSecrets { token: enc(&s.token_secret, seal)?, password: enc(&s.password, seal)?, ticket: enc(&s.ticket, seal)?, csrf: enc(&s.csrf, seal)?, ticket_at: s.ticket_issued_at })
+}
+
+/// Saving was refused because the logins are sealed and ProxCtrl is locked.
+#[derive(Debug)]
+pub struct Locked;
+impl std::fmt::Display for Locked {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(t("ProxCtrl is locked. Unlock it and try again."))
+    }
+}
+impl std::error::Error for Locked {}
+
+thread_local! {
+    static LIST: RefCell<Option<Vec<Server>>> = const { RefCell::new(None) };
+    static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, Rc<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Reads the stored list directly (any thread).
+pub fn current() -> Vec<Server> {
+    let f = read_file();
+    sync_read_only(&f.servers);
+    f.servers
+}
+
+/// Every saved server, in the order they were added (main thread, cached).
+pub fn all() -> Vec<Server> {
+    if let Some(l) = LIST.try_with(|l| l.borrow().clone()).ok().flatten() {
+        return l;
+    }
+    let l = current();
+    let _ = LIST.try_with(|c| c.replace(Some(l.clone())));
+    l
+}
+
+pub fn by_id(id: &str) -> Option<Server> {
+    all().into_iter().find(|s| s.id == id)
+}
+
+/// The decrypted secrets of `id` (any thread). Empty fields while sealed and locked.
+pub fn secrets(id: &str) -> Secrets {
+    let f = read_file();
+    let Some(s) = f.secrets.get(id) else { return Secrets::default() };
+    Secrets { token_secret: dec(&s.token), password: dec(&s.password), ticket: dec(&s.ticket), csrf: dec(&s.csrf), ticket_issued_at: s.ticket_at }
+}
+
+/// Whether any saved login is sealed with the app lock (so it can't be read while locked).
+pub fn any_sealed() -> bool {
+    has_sealed(&read_file())
+}
+
+/// Reads the servers again and tells every screen.
+pub fn reload() {
+    let l = current();
+    let _ = LIST.try_with(|c| c.replace(Some(l)));
+    notify();
+}
+
+fn notify() {
+    let list: Vec<_> = WATCHERS
+        .try_with(|w| {
+            let mut w = w.borrow_mut();
+            w.retain(|(r, _)| r.upgrade().is_some());
+            w.iter().map(|(_, f)| f.clone()).collect()
+        })
+        .unwrap_or_default();
+    for f in list {
+        f();
+    }
+}
+
+/// Calls `f` whenever the server list changes, while `owner` is alive.
+pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn() + 'static) {
+    use gtk::prelude::*;
+    let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
+    WATCHERS.with(|w| w.borrow_mut().push((weak, Rc::new(f))));
+}
+
+fn after_change(main_thread: bool) {
+    crate::api::forget_clients();
+    if main_thread && gtk::glib::MainContext::default().is_owner() {
+        reload();
+    }
+}
+
+/// Adds `server` (a new id when empty) or replaces the one with the same id, with its secrets. Returns it.
+pub fn add(mut server: Server, secrets: &Secrets) -> anyhow::Result<Server> {
+    if server.id.is_empty() {
+        server.id = uuid::Uuid::new_v4().to_string();
+    }
+    {
+        let _g = FILE_LOCK.lock();
+        let mut f = read_file();
+        let seal = seal_policy();
+        if seal && !lock::is_open() {
+            return Err(Locked.into());
+        }
+        f.secrets.insert(server.id.clone(), encode_secrets(secrets, seal)?);
+        match f.servers.iter().position(|s| s.id == server.id) {
+            Some(i) => f.servers[i] = server.clone(),
+            None => f.servers.push(server.clone()),
+        }
+        write_file(&f)?;
+    }
+    after_change(true);
+    Ok(server)
+}
+
+/// Changes one server's settings (not its secrets).
+pub fn update(id: &str, change: impl FnOnce(&mut Server)) -> anyhow::Result<()> {
+    {
+        let _g = FILE_LOCK.lock();
+        let mut f = read_file();
+        let Some(s) = f.servers.iter_mut().find(|s| s.id == id) else { return Ok(()) };
+        change(s);
+        write_file(&f)?;
+    }
+    after_change(true);
+    Ok(())
+}
+
+/// Saves new secrets for `id` (a renewed ticket, signing in again). Any thread. While locked with
+/// sealing on, nothing is written (what's stored stays).
+pub fn save_secrets(id: &str, s: &Secrets) {
+    let _g = FILE_LOCK.lock();
+    let mut f = read_file();
+    if !f.servers.iter().any(|x| x.id == id) {
+        return;
+    }
+    let seal = seal_policy();
+    if seal && !lock::is_open() {
+        return;
+    }
+    if let Ok(st) = encode_secrets(s, seal) {
+        f.secrets.insert(id.to_string(), st);
+        let _ = write_file(&f);
+    }
+}
+
+pub fn remove(id: &str) -> anyhow::Result<()> {
+    {
+        let _g = FILE_LOCK.lock();
+        let mut f = read_file();
+        f.servers.retain(|s| s.id != id);
+        f.secrets.remove(id);
+        write_file(&f)?;
+    }
+    crate::data::cache::forget_server(id);
+    prefs::update(|p| {
+        p.wol.remove(id);
+        if p.active_server == id {
+            p.active_server.clear();
+        }
+    });
+    after_change(true);
+    Ok(())
+}
+
+/// Stores every server's secrets again, sealed with the app lock or not, as [seal_policy] says. Only
+/// while unlocked (or nothing is sealed), so every secret can be read first.
+pub fn reseal_all() -> anyhow::Result<()> {
+    reseal(seal_policy())
+}
+
+/// Like [reseal_all] but never sealing (turning the lock off).
+pub fn unseal_all() -> anyhow::Result<()> {
+    reseal(false)
+}
+
+fn reseal(seal: bool) -> anyhow::Result<()> {
+    let _g = FILE_LOCK.lock();
+    let mut f = read_file();
+    if lock::enabled() && !lock::is_open() && has_sealed(&f) {
+        return Err(Locked.into());
+    }
+    let ids: Vec<String> = f.secrets.keys().cloned().collect();
+    let mut changed = false;
+    for id in ids {
+        let st = f.secrets[&id].clone();
+        if sealed_as(&st, seal) {
+            continue;
+        }
+        let plain = Secrets { token_secret: dec(&st.token), password: dec(&st.password), ticket: dec(&st.ticket), csrf: dec(&st.csrf), ticket_issued_at: st.ticket_at };
+        f.secrets.insert(id, encode_secrets(&plain, seal)?);
+        changed = true;
+    }
+    if changed {
+        write_file(&f)?;
+    }
+    crate::api::forget_clients();
+    Ok(())
+}
+
+/// Removes every server and its secrets ("Forgot PIN?").
+pub fn remove_all() {
+    {
+        let _g = FILE_LOCK.lock();
+        let _ = std::fs::remove_file(path());
+        sync_read_only(&[]);
+    }
+    crate::data::cache::forget_all();
+    prefs::update(|p| {
+        p.active_server.clear();
+        p.wol.clear();
+    });
+    after_change(true);
+}

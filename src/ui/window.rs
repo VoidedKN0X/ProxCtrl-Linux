@@ -1,0 +1,132 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The one window: a navigation stack (tabs at the bottom, pushed screens on top), toasts, and the
+//! app lock watching when you leave and come back.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use adw::prelude::*;
+
+#[derive(Clone)]
+pub struct Window(Rc<Inner>);
+
+struct Inner {
+    win: adw::ApplicationWindow,
+    nav: adw::NavigationView,
+    toasts: adw::ToastOverlay,
+    overlay: gtk::Overlay,
+    tabs: RefCell<Option<adw::ViewStack>>,
+}
+
+thread_local! {
+    static CURRENT: RefCell<Option<Window>> = const { RefCell::new(None) };
+}
+
+impl Window {
+    pub fn new(app: &adw::Application) -> Self {
+        let nav = adw::NavigationView::new();
+        let toasts = adw::ToastOverlay::new();
+        toasts.set_child(Some(&nav));
+        let overlay = gtk::Overlay::new();
+        overlay.set_child(Some(&toasts));
+        let win = adw::ApplicationWindow::builder()
+            .application(app)
+            .title("ProxCtrl")
+            .default_width(400)
+            .default_height(800)
+            .width_request(360)
+            .height_request(294)
+            .content(&overlay)
+            .build();
+        // With notifications on, closing the window keeps the checks running in the background.
+        win.connect_close_request(|w| {
+            if crate::notify::keeps_running() {
+                w.set_visible(false);
+                crate::ui::lock::on_background();
+                gtk::glib::Propagation::Stop
+            } else {
+                gtk::glib::Propagation::Proceed
+            }
+        });
+        win.connect_is_active_notify(|w| {
+            if w.is_active() {
+                crate::ui::lock::on_foreground();
+            } else {
+                crate::ui::lock::on_background();
+            }
+        });
+        let this = Self(Rc::new(Inner { win, nav, toasts, overlay, tabs: RefCell::new(None) }));
+        CURRENT.with(|c| c.replace(Some(this.clone())));
+        this
+    }
+
+    pub fn current() -> Option<Window> {
+        CURRENT.with(|c| c.borrow().clone())
+    }
+    pub fn present(&self) {
+        self.0.win.present();
+    }
+    pub fn widget(&self) -> &adw::ApplicationWindow {
+        &self.0.win
+    }
+    pub fn nav(&self) -> &adw::NavigationView {
+        &self.0.nav
+    }
+    /// The layer over everything (the easter egg plays there).
+    pub fn overlay(&self) -> &gtk::Overlay {
+        &self.0.overlay
+    }
+    pub fn push(&self, p: &adw::NavigationPage) {
+        self.0.nav.push(p);
+    }
+    pub fn pop(&self) {
+        self.0.nav.pop();
+    }
+    pub fn toast(&self, t: &str) {
+        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(t));
+        toast.set_timeout(4);
+        self.0.toasts.add_toast(toast);
+    }
+    pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
+        self.0.tabs.replace(s);
+    }
+    /// Shows a main tab ("overview", "guests", "storage", "tasks", "node"), closing pushed screens.
+    pub fn select_tab(&self, name: &str) {
+        self.0.nav.pop_to_tag("home");
+        if let Some(s) = self.0.tabs.borrow().as_ref() {
+            s.set_visible_child_name(name);
+        }
+    }
+
+    /// Builds the main screen (setup when no server is saved), and the lock screen over it when the
+    /// app lock is on.
+    pub fn start(&self) {
+        self.show_root();
+        let w = self.clone();
+        let had = std::cell::Cell::new(!crate::data::servers::all().is_empty());
+        crate::data::servers::watch(&self.0.nav, move || {
+            let has = !crate::data::servers::all().is_empty();
+            if has != had.get() {
+                had.set(has);
+                w.show_root();
+            }
+            crate::data::session::changed();
+        });
+        crate::ui::lock::start_confirm_channel();
+        if crate::data::lock::enabled() && !crate::data::lock::is_open() {
+            crate::ui::lock::lock_screen(self);
+        } else {
+            crate::data::session::refresh_access();
+        }
+    }
+
+    /// First start (or every server removed): setup fills the screen, no tabs.
+    fn show_root(&self) {
+        if crate::data::servers::all().is_empty() {
+            self.set_tabs(None);
+            self.0.nav.replace(&[crate::ui::setup::first_page(self)]);
+        } else {
+            self.0.nav.replace(&[crate::ui::home::page(self)]);
+        }
+    }
+}

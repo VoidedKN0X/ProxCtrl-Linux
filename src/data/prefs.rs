@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The app's settings (AppSettings.kt, NotifySettings.kt, LockPrefs.kt, WakeOnLan.kt): a JSON file
+//! in ~/.config/proxctrl. Nothing secret: logins live in servers.rs, the lock's keys in lock.rs.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+use serde::{Deserialize, Serialize};
+
+/// Notification events (NotifyEvent names).
+pub const EVENTS: [&str; 11] = [
+    "GUEST_DISK",
+    "NODE_MEMORY",
+    "NODE_CPU",
+    "GUEST_STOPPED",
+    "TASK_FAILED",
+    "BACKUP_FAILED",
+    "STORAGE_FULL",
+    "ZFS_DEGRADED",
+    "SMART_FAILED",
+    "NODE_UNREACHABLE",
+    "UPDATES",
+];
+pub const INTERVALS: [u32; 3] = [15, 30, 60];
+pub const SUSTAIN: [u32; 4] = [5, 10, 15, 30];
+pub const CPU: [u32; 4] = [70, 80, 90, 95];
+
+/// Wake-on-LAN for one server's node (WolConfig).
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(default)]
+pub struct Wol {
+    pub mac: String,
+    pub broadcast: String,
+    pub port: u16,
+}
+
+impl Default for Wol {
+    fn default() -> Self {
+        Self { mac: String::new(), broadcast: "255.255.255.255".into(), port: 9 }
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(default)]
+pub struct Prefs {
+    /// "system", "light", "dark" or "black".
+    pub theme: String,
+    /// The phone's accent colour instead of ProxCtrl's yellow (Android: colour from wallpaper).
+    pub system_accent: bool,
+    /// Solid panels instead of glass.
+    pub reduce_transparency: bool,
+    /// Guests: ID, NAME, CPU, MEMORY, DISK, UPTIME.
+    pub guest_sort: String,
+    pub guest_sort_desc: bool,
+    /// One line per guest instead of the detailed rows.
+    pub guest_compact: bool,
+    /// Disk use (percent) from which a guest or storage is flagged.
+    pub disk_warn_percent: u32,
+    /// Node memory use (percent) from which it's flagged.
+    pub mem_warn_percent: u32,
+    /// A guest's newest backup older than this many days is flagged.
+    pub backup_max_age_days: u32,
+    /// "Hide in screenshots" (Android FLAG_SECURE). Kept for the settings file; Phosh can't hide windows.
+    pub hide_screenshots: bool,
+    /// "Hide in recent apps". Kept for the settings file; Phosh can't hide windows.
+    pub hide_recents: bool,
+    /// The server that's open.
+    pub active_server: String,
+    /// App lock: ask for the fingerprint or PIN before anything that changes something on a server.
+    pub lock_changes: bool,
+    /// App lock: "IMMEDIATELY", "MINUTE_1", "MINUTES_5", "MINUTES_15", "HOUR_1" or "RESTART".
+    pub lock_timeout: String,
+    /// App lock: notifications keep checking while locked (logins only keyring-encrypted).
+    pub background_checks: bool,
+    /// Background checks are on.
+    pub notify_polling: bool,
+    /// Minutes between background checks: 15, 30 or 60.
+    pub notify_interval: u32,
+    /// Push from Proxmox through ntfy.
+    pub notify_push: bool,
+    /// NotifyEvent names that are switched off.
+    pub notify_disabled: BTreeSet<String>,
+    /// Node CPU use (percent) that counts as high.
+    pub notify_cpu: u32,
+    /// How long node CPU or memory must stay high before a notification (minutes).
+    pub notify_sustain: u32,
+    /// Your ntfy server, e.g. https://ntfy.example.com.
+    pub push_server: String,
+    /// The topic ProxCtrl listens on ("up" + random letters, as ntfy's UnifiedPush topics).
+    pub push_topic: String,
+    /// Wake-on-LAN per server id.
+    pub wol: BTreeMap<String, Wol>,
+}
+
+impl Default for Prefs {
+    fn default() -> Self {
+        Self {
+            theme: "system".into(),
+            system_accent: false,
+            reduce_transparency: false,
+            guest_sort: "ID".into(),
+            guest_sort_desc: false,
+            guest_compact: false,
+            disk_warn_percent: 80,
+            mem_warn_percent: 85,
+            backup_max_age_days: 7,
+            hide_screenshots: false,
+            hide_recents: false,
+            active_server: String::new(),
+            lock_changes: false,
+            lock_timeout: "IMMEDIATELY".into(),
+            background_checks: false,
+            notify_polling: false,
+            notify_interval: 15,
+            notify_push: false,
+            notify_disabled: BTreeSet::new(),
+            notify_cpu: 90,
+            notify_sustain: 10,
+            push_server: String::new(),
+            push_topic: String::new(),
+            wol: BTreeMap::new(),
+        }
+    }
+}
+
+impl Prefs {
+    /// Seconds away before the app lock asks again; None = only after a restart.
+    pub fn lock_timeout_secs(&self) -> Option<i64> {
+        match self.lock_timeout.as_str() {
+            "MINUTE_1" => Some(60),
+            "MINUTES_5" => Some(300),
+            "MINUTES_15" => Some(900),
+            "HOUR_1" => Some(3600),
+            "RESTART" => None,
+            _ => Some(0),
+        }
+    }
+    /// The push address Proxmox posts to: <server>/<topic>?up=1 (as ntfy hands out for UnifiedPush).
+    pub fn push_endpoint(&self) -> Option<String> {
+        if self.push_server.is_empty() || self.push_topic.is_empty() {
+            return None;
+        }
+        Some(format!("{}/{}?up=1", self.push_server.trim_end_matches('/'), self.push_topic))
+    }
+    pub fn event_on(&self, e: &str) -> bool {
+        !self.notify_disabled.contains(e)
+    }
+    /// Notifications of any kind are on (ProxCtrl keeps running in the background).
+    pub fn notifications_in_use(&self) -> bool {
+        self.notify_polling || self.notify_push
+    }
+    fn clamp(mut self) -> Self {
+        self.disk_warn_percent = self.disk_warn_percent.clamp(50, 99);
+        self.mem_warn_percent = self.mem_warn_percent.clamp(50, 99);
+        self.backup_max_age_days = self.backup_max_age_days.clamp(1, 90);
+        if !INTERVALS.contains(&self.notify_interval) {
+            self.notify_interval = 15;
+        }
+        self.notify_cpu = self.notify_cpu.clamp(50, 99);
+        self.notify_sustain = self.notify_sustain.clamp(1, 55);
+        self
+    }
+}
+
+pub fn dir() -> PathBuf {
+    gtk::glib::user_config_dir().join("proxctrl")
+}
+
+/// Offline copies and the background checks' notes (Android's noBackupFilesDir).
+pub fn data_dir() -> PathBuf {
+    gtk::glib::user_data_dir().join("proxctrl")
+}
+
+fn path() -> PathBuf {
+    dir().join("settings.json")
+}
+
+thread_local! {
+    static CACHE: RefCell<Option<Prefs>> = const { RefCell::new(None) };
+    static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, std::rc::Rc<dyn Fn(&Prefs)>)>> = const { RefCell::new(Vec::new()) };
+}
+
+/// The settings (cached per thread; any thread may call it).
+pub fn load() -> Prefs {
+    if let Some(p) = CACHE.try_with(|c| c.borrow().clone()).ok().flatten() {
+        return p;
+    }
+    let p: Prefs = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice::<Prefs>(&b).ok()).unwrap_or_default().clamp();
+    let _ = CACHE.try_with(|c| c.replace(Some(p.clone())));
+    p
+}
+
+/// Reads the file again (the background process and the window share it).
+pub fn reload() -> Prefs {
+    let _ = CACHE.try_with(|c| c.replace(None));
+    load()
+}
+
+/// Reads the file directly, without any cache (Tokio threads).
+pub fn read() -> Prefs {
+    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice::<Prefs>(&b).ok()).unwrap_or_default().clamp()
+}
+
+pub fn save(p: &Prefs) {
+    let path = path();
+    if let Some(d) = path.parent() {
+        let _ = std::fs::create_dir_all(d);
+    }
+    if let Ok(j) = serde_json::to_vec_pretty(p) {
+        let tmp = path.with_extension("json.tmp");
+        if std::fs::write(&tmp, j).is_ok() {
+            let _ = std::fs::rename(&tmp, &path);
+        }
+    }
+    let _ = CACHE.try_with(|c| c.replace(Some(p.clone())));
+    let list: Vec<_> = WATCHERS
+        .try_with(|w| {
+            let mut w = w.borrow_mut();
+            w.retain(|(r, _)| r.upgrade().is_some());
+            w.iter().map(|(_, f)| f.clone()).collect()
+        })
+        .unwrap_or_default();
+    for f in list {
+        f(p);
+    }
+}
+
+/// Changes the settings with `f` and saves them.
+pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
+    let mut p = load();
+    f(&mut p);
+    save(&p);
+    p
+}
+
+/// Calls `f` after every change while `owner` is alive.
+pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn(&Prefs) + 'static) {
+    use gtk::prelude::*;
+    let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
+    WATCHERS.with(|w| w.borrow_mut().push((weak, std::rc::Rc::new(f))));
+}

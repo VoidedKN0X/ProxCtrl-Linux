@@ -1,0 +1,96 @@
+/* Ctrl series look (VKNXWorks), from the Android app's Theme.kt / Ctrl.kt. Colours come from theme-light.css / theme-dark.css. */
+/* Shapes: cards 22, hero 26-30, controls 14-16, posters 14. */
+.card, list.boxed-list, .boxed-list { border-radius: 22px; }
+button:not(.circular):not(.flat):not(.pill) { border-radius: 14px; }
+entry, .entry, textview.ctrl-text { border-radius: 14px; }
+.dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
+/* The floating tab bar: flat glass (92%) with a hairline border, no blur or shadow. */
+.ctrl-tabbar {
+  margin: 0 12px 14px 12px;
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--card-bg-color) 92%, transparent);
+  border: 1px solid var(--ctrl-border);
+  box-shadow: none;
+}
+.ctrl-tabbar viewswitcher button { border-radius: 16px; }
+.ctrl-tabbar viewswitcher button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+
+/* ArrCtrl */
+.ctrl-wordmark { font-weight: 600; font-size: 0.9em; color: var(--ctrl-muted); }
+.tab-title { font-size: 2em; font-weight: 800; letter-spacing: -0.02em; margin: 2px 18px 10px 18px; }
+.ctrl-label { font-family: monospace; font-size: 0.78em; font-weight: 600; letter-spacing: 0.06em; color: var(--ctrl-muted); }
+.group-title { margin: 18px 22px 6px 22px; }
+.group-footer { margin: 6px 22px 0 22px; font-size: 0.85em; color: var(--ctrl-muted); }
+.group-body { margin: 0 12px; }
+.mono { font-family: monospace; }
+.numeric { font-family: monospace; font-feature-settings: "tnum"; }
+.poster { border-radius: 14px; background: var(--ctrl-raised); }
+.poster-small { border-radius: 10px; background: var(--ctrl-raised); }
+.backdrop { background: var(--ctrl-raised); }
+.chip { padding: 1px 8px; border-radius: 8px; font-size: 0.78em; font-weight: 700; background: var(--ctrl-raised); color: var(--ctrl-muted); }
+.tab-title { font-size: 2em; font-weight: 800; letter-spacing: -0.02em; margin: 2px 18px 10px 18px; }
+.ctrl-label { font-family: monospace; font-size: 0.78em; font-weight: 600; letter-spacing: 0.06em; color: var(--ctrl-muted); }
+.group-title { margin: 18px 22px 6px 22px; }
+.group-footer { margin: 6px 22px 0 22px; font-size: 0.85em; color: var(--ctrl-muted); }
+.group-body { margin: 0 12px; }
+.mono { font-family: monospace; }
+.numeric { font-family: monospace; font-feature-settings: "tnum"; }
+.chip { padding: 1px 8px; border-radius: 8px; font-size: 0.78em; font-weight: 700; background: var(--ctrl-raised); color: var(--ctrl-muted); }
+.chip-accent { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.chip-strong { background: var(--window-fg-color); color: var(--window-bg-color); }
+.chip-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); }
+.chip-warning { background: color-mix(in srgb, var(--ctrl-warning) 22%, transparent); color: var(--ctrl-warning); }
+.chip-ok { background: color-mix(in srgb, var(--ctrl-ok) 22%, transparent); color: var(--ctrl-ok); }
+.tag { padding: 0 6px; border-radius: 6px; font-size: 0.75em; font-weight: 600; }
+.status-dot { min-width: 8px; min-height: 8px; border-radius: 2px; background: var(--ctrl-stopped); }
+.status-dot.on { background: var(--ctrl-accent-text); }
+.status-dot.error { background: var(--error-color); }
+.status-dot.warning { background: var(--ctrl-warning); }
+.status-text { font-family: monospace; font-size: 0.8em; font-weight: 700; }
+.accent-text { color: var(--ctrl-accent-text); }
+.error-text { color: var(--error-color); }
+.warning-text { color: var(--ctrl-warning); }
+.ok-text { color: var(--ctrl-ok); }
+.muted { color: var(--ctrl-muted); }
+.elite { color: #39FF14; font-family: monospace; }
+progressbar.ctrl-progress trough { min-height: 6px; border-radius: 3px; background: var(--ctrl-track); }
+progressbar.ctrl-progress progress { min-height: 6px; border-radius: 3px; background: var(--ctrl-accent-text); }
+progressbar.ctrl-progress.plain progress { background: var(--window-fg-color); }
+progressbar.ctrl-progress.error progress { background: var(--error-color); }
+progressbar.ctrl-progress.warning progress { background: var(--ctrl-warning); }
+progressbar.ctrl-progress.idle progress { background: var(--ctrl-stopped); }
+.hero { padding: 18px; border-radius: 26px; background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.hero .dim-label, .hero .caption-muted, .hero .muted { color: color-mix(in srgb, var(--accent-fg-color) 70%, transparent); }
+.ctrl-card { padding: 14px; border-radius: 22px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.ctrl-card.flush { padding: 0; }
+.card-margin { margin: 6px 12px; }
+.banner { padding: 12px 14px; border-radius: 22px; margin: 6px 12px; }
+.banner.error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); }
+.banner.stale { background: color-mix(in srgb, var(--ctrl-warning) 16%, var(--card-bg-color)); }
+.banner.info { background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
+.banner.running { background: var(--ctrl-raised); }
+.banner.ok { background: color-mix(in srgb, var(--accent-bg-color) 18%, var(--card-bg-color)); }
+.stat-value { font-family: monospace; font-size: 1.5em; font-weight: 800; }
+.big-number { font-family: monospace; font-size: 2.2em; font-weight: 800; }
+.server-chips button, .filter-chips button { border-radius: 12px; padding: 4px 12px; min-height: 0; }
+.server-chips button:checked, .filter-chips button:checked { background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.square-button { min-width: 40px; min-height: 40px; border-radius: 14px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); padding: 0; font-weight: 800; }
+.avatar-badge { min-width: 8px; min-height: 8px; border-radius: 3px; background: var(--accent-bg-color); border: 2px solid var(--window-bg-color); }
+.cta { min-height: 52px; border-radius: 18px; font-weight: 700; background: var(--accent-bg-color); color: var(--accent-fg-color); }
+.selection-bar { padding: 6px 10px; margin: 0 12px 14px 12px; border-radius: 22px; background: color-mix(in srgb, var(--card-bg-color) 96%, transparent); border: 1px solid var(--ctrl-border); }
+.pin-dot { min-width: 14px; min-height: 14px; border-radius: 5px; background: var(--ctrl-raised); }
+.pin-dot.filled { background: var(--accent-bg-color); }
+.pin-key { min-width: 72px; min-height: 60px; border-radius: 18px; font-size: 1.5em; font-weight: 600; }
+.lock-brand { font-family: monospace; font-size: 0.75em; letter-spacing: 0.15em; color: var(--ctrl-muted); }
+.egg { padding: 10px 18px; border-radius: 18px; background: var(--accent-bg-color); color: var(--accent-fg-color); font-weight: 800; font-size: 1.2em; }
+.log { font-family: monospace; font-size: 0.82em; }
+.log-error { color: var(--error-color); }
+.log-warn { color: var(--ctrl-warning); }
+.chart { min-height: 120px; }
+.console-bg { background: #000000; }
+.extra-keys { background: #111215; padding: 4px; }
+.extra-keys button { min-width: 44px; min-height: 38px; padding: 0 8px; border-radius: 10px; font-family: monospace; font-weight: 700; color: #F4F5F7; background: #1A1B1F; }
+.extra-keys button:checked { background: var(--accent-bg-color); color: #000000; }
+textview.console-text, textview.console-text text { font-family: monospace; font-size: 0.85em; background: #000000; color: #F4F5F7; }
+.ctrl-tabbar viewswitcher button { padding-left: 4px; padding-right: 4px; min-width: 56px; }
+.ctrl-tabbar viewswitcher button label { font-size: 0.82em; }

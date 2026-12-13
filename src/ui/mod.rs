@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-only
+pub mod console;
+pub mod guests;
+pub mod home;
+pub mod lock;
+pub mod node;
+pub mod overview;
+pub mod parts;
+pub mod settings;
+pub mod setup;
+pub mod storage;
+pub mod tasks;
+pub mod util;
+pub mod widgets;
+pub mod window;
+pub mod you;
+
+use window::Window;
+
+/// Opens what a notification, a link or PROXCTRL_PAGE points at: a tab name ("overview", "guests",
+/// "storage", "tasks", "node"), "guest/<vmid>" (proxctrl://guest/<vmid>), or a screen name for testing.
+pub fn open_target(win: &Window, target: &str) {
+    let parts: Vec<&str> = target.split('/').collect();
+    match parts[0] {
+        "overview" | "guests" | "storage" | "tasks" | "node" if parts.len() == 1 => win.select_tab(parts[0]),
+        "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),
+        "you" => you::open(win),
+        "settings" => settings::open(win),
+        "servers" => settings::open_servers(win),
+        "notifications" => settings::open_notifications(win),
+        "add-server" => setup::open_add(win),
+        "guest" => {
+            if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
+                guests::open_guest_by_vmid(win, v);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// proxctrl://guest/<vmid> → "guest/<vmid>" (DeepLinks.kt). A link only opens a page; it never
+/// starts, stops or changes anything.
+pub fn link_target(uri: &str) -> Option<String> {
+    let u = url::Url::parse(uri).ok()?;
+    if !u.scheme().eq_ignore_ascii_case("proxctrl") || u.host_str()? != "guest" {
+        return None;
+    }
+    let vmid: i64 = u.path_segments()?.next()?.parse().ok().filter(|v: &i64| *v > 0)?;
+    Some(format!("guest/{vmid}"))
+}

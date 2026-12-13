@@ -1,0 +1,35 @@
+/* Ctrl series light palette (Theme.kt CtrlColors.Light), ProxCtrl yellow accent. */
+:root {
+  --accent-bg-color: #FACC15;
+  --accent-fg-color: #000000;
+  --accent-color: #A16207;
+  --window-bg-color: #F3F4F7;
+  --window-fg-color: #111216;
+  --view-bg-color: #F3F4F7;
+  --view-fg-color: #111216;
+  --headerbar-bg-color: #F3F4F7;
+  --headerbar-fg-color: #111216;
+  --headerbar-shade-color: transparent;
+  --card-bg-color: #FFFFFF;
+  --card-fg-color: #111216;
+  --popover-bg-color: #FFFFFF;
+  --dialog-bg-color: #FFFFFF;
+  --sidebar-bg-color: #F3F4F7;
+  --destructive-bg-color: #D12B4A;
+  --destructive-fg-color: #FFFFFF;
+  --destructive-color: #D12B4A;
+  --error-color: #D12B4A;
+  --ctrl-raised: #E9EBEF;
+  --ctrl-border: #D9DCE2;
+  --ctrl-muted: #5E626C;
+}
+:root {
+  --ctrl-stopped: #747882;
+  --ctrl-track: #E3E6EA;
+  --ctrl-divider: #ECEEF1;
+  --ctrl-error-container: #FBE4E4;
+  --ctrl-on-error-container: #5C1010;
+  --ctrl-accent-text: #A16207;
+  --ctrl-warning: #A86F00;
+  --ctrl-ok: #A16207;
+}
