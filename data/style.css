@@ -94,3 +94,6 @@ progressbar.ctrl-progress.idle progress { background: var(--ctrl-stopped); }
 textview.console-text, textview.console-text text { font-family: monospace; font-size: 0.85em; background: #000000; color: #F4F5F7; }
 .ctrl-tabbar viewswitcher button { padding-left: 4px; padding-right: 4px; min-width: 56px; }
 .ctrl-tabbar viewswitcher button label { font-size: 0.82em; }
+/* create */
+row.snapshot-now .title, row.snapshot-now label.title { color: var(--ctrl-accent-text); font-weight: 600; }
+row.accent-text .title { color: var(--ctrl-accent-text); }

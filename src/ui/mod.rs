@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 pub mod console;
+pub mod create;
 pub mod guests;
 pub mod home;
 pub mod lock;
@@ -29,6 +30,8 @@ pub fn open_target(win: &Window, target: &str) {
         "servers" => settings::open_servers(win),
         "notifications" => settings::open_notifications(win),
         "add-server" => setup::open_add(win),
+        "create" => create::open(win),
+        "create-lxc" | "create-vm" | "snapshots" | "backups" => create::open_test_target(win, parts[0], parts.get(1).and_then(|x| x.parse().ok())),
         "guest" => {
             if let Some(v) = parts.get(1).and_then(|x| x.parse::<i64>().ok()).filter(|v| *v > 0) {
                 guests::open_guest_by_vmid(win, v);
