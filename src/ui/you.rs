@@ -30,7 +30,9 @@ pub fn open(win: &Window) {
     session::watch_access(&holder, move || f2());
     let f3 = fill.clone();
     servers::watch(&holder, move || f3());
-    let header = adw::HeaderBar::new();
+    // As on Android: a square close button on the left, "PROFILE" in the middle.
+    let header = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+    header.pack_start(&gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text(t("Back")).css_classes(["square-button"]).valign(gtk::Align::Center).action_name("navigation.pop").build());
     header.set_title_widget(Some(&widgets::label(t("Profile"))));
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
@@ -60,7 +62,7 @@ fn content(win: &Window) -> gtk::Box {
     texts.append(&gtk::Label::builder().label(server.as_ref().map(|s| s.name.clone()).unwrap_or_else(|| t("Not connected").into())).xalign(0.0).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["title-2"]).build());
     match &server {
         Some(s) => {
-            texts.append(&gtk::Label::builder().label(s.host()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["mono", "dim-label"]).build());
+            texts.append(&gtk::Label::builder().label(s.host()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["data", "dim-label"]).build());
             if s.is_plain_http() {
                 texts.append(&widgets::text(t("Not encrypted (HTTP)"), &["warning-text", "caption"]));
             }
@@ -124,7 +126,7 @@ fn content(win: &Window) -> gtk::Box {
         l
     };
     foot.append(&center(t("ProxCtrl is free and open source. Sponsor development on GitHub"), &["dim-label", "caption"]));
-    foot.append(&center(&format!("ProxCtrl {} · VKNXWorks", env!("CARGO_PKG_VERSION")), &["mono", "dim-label", "caption"]));
+    foot.append(&center(&format!("ProxCtrl {} · VKNXWorks", env!("CARGO_PKG_VERSION")), &["data", "dim-label", "caption"]));
     foot.append(&center(t("GOOGLE-FREE · TELEMETRY-FREE · ARM64"), &["lock-brand"]));
     body.append(&foot);
     body

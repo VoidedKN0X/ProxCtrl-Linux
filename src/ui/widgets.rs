@@ -15,18 +15,37 @@ use crate::rt;
 use crate::ui::window::Window;
 
 /// Space under a tab's content for the floating tab bar.
-pub const BOTTOM_CLEARANCE: i32 = 96;
+pub const BOTTOM_CLEARANCE: i32 = 104;
 
 // ---------------------------------------------------------------- pages
 
-/// A pushed screen: header with back button and title, `content` below (put it in [scroll] yourself
-/// when it should scroll). Returns the page and its header (for actions).
+/// A pushed screen with Android's top bar (ScreenTopBar): a 44 square back button with a thin edge,
+/// then the title on the left in the system font, actions on the right (pack_end on the returned
+/// header). `content` goes below (put it in [scroll] yourself when it should scroll).
 pub fn page(title: &str, content: &impl IsA<gtk::Widget>) -> (adw::NavigationPage, adw::HeaderBar) {
-    let header = adw::HeaderBar::new();
+    let (p, h, _) = page_with_title(title, content);
+    (p, h)
+}
+
+/// [page], also returning the title label (for screens whose title changes).
+pub fn page_with_title(title: &str, content: &impl IsA<gtk::Widget>) -> (adw::NavigationPage, adw::HeaderBar, gtk::Label) {
+    let (header, title_l) = back_bar(title);
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
     tv.set_content(Some(content));
-    (adw::NavigationPage::builder().title(if title.is_empty() { "ProxCtrl" } else { title }).child(&tv).build(), header)
+    (adw::NavigationPage::builder().title(if title.is_empty() { "ProxCtrl" } else { title }).child(&tv).build(), header, title_l)
+}
+
+/// The top bar of a pushed screen (ScreenTopBar, CtrlSquareButton): back goes back a page.
+pub fn back_bar(title: &str) -> (adw::HeaderBar, gtk::Label) {
+    let header = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
+    header.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
+    let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button"]).valign(gtk::Align::Center).action_name("navigation.pop").build();
+    header.pack_start(&back);
+    let title_l = gtk::Label::builder().label(title).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).valign(gtk::Align::Center).css_classes(["back-title"]).build();
+    title_l.set_visible(!title.is_empty());
+    header.pack_start(&title_l);
+    (header, title_l)
 }
 
 /// A vertical box in a scrolled, width-clamped column (the usual screen body).
@@ -42,12 +61,12 @@ pub fn column() -> gtk::Box {
     b
 }
 
-/// Big tab title ("Movies").
+/// A tab's title under the wordmark (TabTitle: 24, semibold).
 pub fn tab_title(text: &str) -> gtk::Label {
     gtk::Label::builder().label(text).xalign(0.0).css_classes(["tab-title"]).build()
 }
 
-/// Mono, upper-case section label in the muted colour.
+/// Upper-case section label in the muted colour (CtrlSectionLabel).
 pub fn label(text: &str) -> gtk::Label {
     gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build()
 }
@@ -100,11 +119,17 @@ impl Group {
     }
 }
 
+/// A row's icon in its small rounded tile (RowIcon: 36, corners 12, the raised tone, icon 18).
+pub fn row_tile(name: &str) -> gtk::Image {
+    let i = gtk::Image::from_icon_name(name);
+    i.add_css_class("row-tile");
+    i.set_valign(gtk::Align::Center);
+    i
+}
+
 fn prefix_icon(row: &adw::ActionRow, icon: Option<&str>) {
     if let Some(i) = icon {
-        let img = gtk::Image::from_icon_name(i);
-        img.add_css_class("dim-label");
-        row.add_prefix(&img);
+        row.add_prefix(&row_tile(i));
     }
 }
 
@@ -152,11 +177,13 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, activ
         r.set_subtitle(&glib::markup_escape_text(s));
     }
     if let Some(i) = icon {
-        let img = gtk::Image::from_icon_name(i);
-        img.add_css_class("dim-label");
-        r.add_prefix(&img);
+        r.add_prefix(&row_tile(i));
     }
-    r.connect_active_notify(move |r| on(r.is_active()));
+    r.connect_active_notify(move |r| {
+        // A light tick when flipped, like the system switches (islandToggle).
+        crate::ui::haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+        on(r.is_active())
+    });
     r
 }
 

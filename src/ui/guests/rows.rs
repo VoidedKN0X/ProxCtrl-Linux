@@ -143,7 +143,7 @@ fn badge(g: &Guest, selecting: bool, selected: bool, size: i32) -> gtk::Widget {
 /// ID and name; guest 1337 is elite, so its name is drawn in hacker green.
 fn title(g: &Guest) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    b.append(&gtk::Label::builder().label(g.vmid.to_string()).css_classes(["mono", "muted", "caption"]).build());
+    b.append(&gtk::Label::builder().label(g.vmid.to_string()).css_classes(["data", "muted"]).build());
     let name = gtk::Label::builder().label(if g.name.trim().is_empty() { "—" } else { &g.name }).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build();
     if g.vmid == 1337 {
         name.add_css_class("elite");

@@ -68,9 +68,7 @@ pub fn open(win: &Window, r: GuestRef) {
     let outer = gtk::Box::new(gtk::Orientation::Vertical, 0);
     outer.append(tracker.widget());
     outer.append(&widgets::scroll(&col));
-    let (page, header) = widgets::page(&r.vmid.to_string(), &outer);
-    let title = gtk::Label::builder().label(r.vmid.to_string()).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build();
-    header.set_title_widget(Some(&title));
+    let (page, header, title) = widgets::page_with_title(&r.vmid.to_string(), &outer);
     let menu = gtk::MenuButton::builder().icon_name("view-more-symbolic").tooltip_text(t("More actions")).visible(false).build();
     header.pack_end(&menu);
     let me = Rc::new(Page { win: win.clone(), r, page: page.clone(), title, menu, body, graphs, tracker, data: RefCell::new(Data { timeframe: "hour".into(), ..Default::default() }), built: RefCell::new(String::new()) });

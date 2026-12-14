@@ -3,7 +3,7 @@
 A native GTK4/libadwaita version of [ProxCtrl](https://github.com/VoidedKN0X/ProxCtrl), the app that
 manages your [Proxmox VE](https://www.proxmox.com/en/proxmox-virtual-environment) 8 or 9 server,
 for Linux phones (postmarketOS/Alpine, Phosh). Written in Rust against the Proxmox VE API, with the
-Ctrl series look of the Android app. No Android runtime, no emulation, no web view: the consoles
+Ctrl Tonal look of the Android app (1.17). No Android runtime, no emulation, no web view: the consoles
 are native too (a VTE terminal for containers and the node shell, and a built-in VNC client for VM
 screens).
 
@@ -99,8 +99,12 @@ Everything ProxCtrl for Android does, on a Linux phone:
   unlock through fprintd, a wait after wrong PINs that survives restarts, "lock again" timing,
   **Confirm changes** before anything changes a server, **Background checks while locked** (off:
   your logins are also encrypted with the PIN while ProxCtrl is locked), and "Forgot PIN?".
-- System, Light, Dark and Pure black themes, colour from the system accent, reduce transparency, a
-  tablet layout, and English, Dutch, French and German following the phone's language.
+- **Ctrl Tonal look**: every screen in deep tones of one colour (soft light ones in light mode),
+  worked out from ProxCtrl's yellow or, with **Colour from wallpaper** (on by default), from the
+  phone's accent colour; solid rounded cards, the CPU load as a glowing ring, a floating pill tab
+  bar, **Reduce transparency**, light ticks through feedbackd on switches and tabs, and the system
+  fonts only. System, Light, Dark and Pure black themes, a tablet layout, and English, Dutch, French
+  and German following the phone's language. And a hidden easter egg.
 
 ## Create an API token for ProxCtrl
 
@@ -135,7 +139,14 @@ scripts/build-phone.sh --release                 # cross-build for the phone
 PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
 scripts/make-release.sh                          # the release tarball
 cargo build --no-default-features                # quick check on a computer without VTE
+python3 -I scripts/make-icon.py <ProxCtrl>/app/src/main/res/ data/icons/com.vknxworks.ProxCtrl.png night
 ```
+
+For checking screens on a phone: `PROXCTRL_TEST=1` runs a separate test instance
+(`com.vknxworks.ProxCtrl.Test`, its own keyring items; use it with temporary `XDG_CONFIG_HOME`,
+`XDG_DATA_HOME` and `XDG_CACHE_HOME`), `PROXCTRL_TAB=overview|guests|storage|tasks|node` opens a tab,
+`PROXCTRL_PAGE=you|settings|guest/<id>|…` a screen, and `PROXCTRL_TEST_SETUP="address,token id,secret"`
+fills in the setup form.
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <ProxCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
@@ -151,6 +162,9 @@ background and starts at login while notifications are on), the notification per
 notification channels, hiding notification text on the lock screen (that's Phosh's own setting),
 confirming "Forgot PIN?" with the phone's screen lock (no such prompt for apps; with a fingerprint
 enrolled it asks for that), marking copied console text as sensitive for keyboards, the console's
-rotate button (apps can't turn the screen), the Android Share menu (console text is saved to a file
+rotate button (apps can't turn the screen), the Material You wallpaper palette (Phosh offers one
+accent colour, so the tones are worked out from it the way ProxCtrl works them out from its own
+yellow), the tab bar's blur of what scrolls under it (GTK can't blur behind a widget; the bar is
+see-through instead), the Android Share menu (console text is saved to a file
 you pick instead), and the Android Keystore/StrongBox (secrets and keys live in the keyring instead).
 On Android the ntfy app receives pushes; here ProxCtrl subscribes to your ntfy server itself.

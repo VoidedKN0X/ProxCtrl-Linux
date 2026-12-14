@@ -46,8 +46,10 @@ impl Default for Wol {
 pub struct Prefs {
     /// "system", "light", "dark" or "black".
     pub theme: String,
-    /// The phone's accent colour instead of ProxCtrl's yellow (Android: colour from wallpaper).
-    pub system_accent: bool,
+    /// "Colour from wallpaper" (on by default since Ctrl Island): the tones come from the phone's accent
+    /// colour instead of ProxCtrl's yellow. A new key, so the old switch (off by default before)
+    /// doesn't carry over.
+    pub wallpaper_colour: bool,
     /// Solid panels instead of glass.
     pub reduce_transparency: bool,
     /// Guests: ID, NAME, CPU, MEMORY, DISK, UPTIME.
@@ -97,7 +99,7 @@ impl Default for Prefs {
     fn default() -> Self {
         Self {
             theme: "system".into(),
-            system_accent: false,
+            wallpaper_colour: true,
             reduce_transparency: false,
             guest_sort: "ID".into(),
             guest_sort_desc: false,

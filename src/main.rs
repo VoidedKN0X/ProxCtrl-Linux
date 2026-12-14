@@ -20,6 +20,14 @@ static BACKGROUND: AtomicBool = AtomicBool::new(false);
 
 pub const APP_ID: &str = "com.vknxworks.ProxCtrl";
 
+/// The application id in use: with PROXCTRL_TEST=1 a test instance of its own
+/// (com.vknxworks.ProxCtrl.Test, own keyring items), so checking screens on a phone never talks to the
+/// running app or its keys. Use it with temporary XDG_CONFIG_HOME / XDG_DATA_HOME / XDG_CACHE_HOME.
+pub fn app_id() -> &'static str {
+    static ID: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    ID.get_or_init(|| if std::env::var("PROXCTRL_TEST").as_deref() == Ok("1") { "com.vknxworks.ProxCtrl.Test" } else { APP_ID })
+}
+
 /// Debug output with PROXCTRL_DEBUG set (never anything secret).
 pub fn debug(msg: &str) {
     if std::env::var_os("PROXCTRL_DEBUG").is_some() {
@@ -30,11 +38,10 @@ pub fn debug(msg: &str) {
 fn main() -> gtk::glib::ExitCode {
     let _ = rt::rt();
     gio::resources_register_include!("proxctrl.gresource").expect("bundled resources");
-    let app = adw::Application::builder().application_id(APP_ID).flags(gio::ApplicationFlags::HANDLES_OPEN | gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
+    let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN | gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
         let p = data::prefs::load();
-        theme::init("/com/vknxworks/ProxCtrl", &p.theme);
-        theme::set_options(p.system_accent, p.reduce_transparency);
+        theme::init("/com/vknxworks/ProxCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();
         quit.connect_activate(move |_, _| a.quit());

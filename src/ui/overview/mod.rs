@@ -123,7 +123,7 @@ fn render(win: &Window, banner: &gtk::Box, body: &gtk::Box, expanded: &Rc<Cell<b
 
 fn guest_row(win: &Window, g: &Guest) -> adw::ActionRow {
     let r = adw::ActionRow::builder().title(glib::markup_escape_text(&g.display_name())).activatable(true).build();
-    r.add_prefix(&gtk::Label::builder().label(g.vmid.to_string()).css_classes(["mono", "muted"]).build());
+    r.add_prefix(&gtk::Label::builder().label(g.vmid.to_string()).css_classes(["data", "muted"]).build());
     let paused = g.status == "paused" || g.status == "suspended";
     let (label, css) = if g.is_running() {
         (t("state|Run"), "accent-text")
@@ -176,7 +176,7 @@ fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, rrd
     }
     texts.append(&label);
     texts.append(&gtk::Label::builder().label(&node.node).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ov-display"]).build());
-    texts.append(&gtk::Label::builder().label(version_line(status, node)).xalign(0.0).wrap(true).css_classes(["mono", "muted"]).build());
+    texts.append(&gtk::Label::builder().label(version_line(status, node)).xalign(0.0).wrap(true).css_classes(["data", "muted"]).build());
     head.append(&texts);
     if shell {
         let sb = gtk::Button::builder().icon_name("utilities-terminal-symbolic").tooltip_text(t("Shell")).css_classes(["square-button"]).valign(gtk::Align::End).build();
@@ -192,25 +192,64 @@ fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, rrd
     b
 }
 
-/// The CPU load as one ring, the number inside.
+/// The CPU load as the Pulse hero ring (CtrlHeroRing): one ring showing the load in the accent, a sweep
+/// from the accent to a lighter tint and back, over a soft glow, with the number inside. 236 by 236 with
+/// an 18 wide stroke, filling up over 0.9 s.
 fn cpu_ring(fraction: f64) -> gtk::Overlay {
-    let area = gtk::DrawingArea::builder().content_width(150).content_height(150).halign(gtk::Align::Center).build();
-    area.set_draw_func(move |a, cr, w, h| {
-        let c = a.color();
+    const SIZE: i32 = 236;
+    const STROKE: f64 = 18.0;
+    let area = gtk::DrawingArea::builder().content_width(SIZE).content_height(SIZE).halign(gtk::Align::Center).build();
+    let shown = std::rc::Rc::new(std::cell::Cell::new(0.0f64));
+    let target = fraction.clamp(0.0, 1.0);
+    let sh = shown.clone();
+    area.set_draw_func(move |_, cr, w, h| {
+        let pal = crate::theme::palette();
+        let size = w.min(h) as f64;
         let (cx, cy) = (w as f64 / 2.0, h as f64 / 2.0);
-        let r = cx.min(cy) - 8.0;
-        cr.set_line_width(10.0);
-        cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, 0.18);
+        let r = size / 2.0 - (STROKE / 2.0 + 8.0);
+        let set = |c: crate::theme::Rgb, a: f64| cr.set_source_rgba(c.0 as f64, c.1 as f64, c.2 as f64, a);
+        set(pal.ring_track, 1.0);
+        cr.set_line_width(STROKE);
         cr.arc(cx, cy, r, 0.0, std::f64::consts::TAU);
         let _ = cr.stroke();
-        cr.set_source_rgba(c.red() as f64, c.green() as f64, c.blue() as f64, 1.0);
-        cr.set_line_cap(gtk::cairo::LineCap::Round);
+        let sweep = sh.get() * std::f64::consts::TAU;
+        if sweep <= 0.0 {
+            return;
+        }
         let start = -std::f64::consts::FRAC_PI_2;
-        let fr = fraction.clamp(0.0, 1.0);
-        if fr > 0.0 {
-            cr.arc(cx, cy, r, start, start + fr * std::f64::consts::TAU);
+        let light = pal.accent.lerp(crate::theme::Rgb(1.0, 1.0, 1.0), 0.45);
+        // The glow: wide, faint strokes under the ring, in place of Compose's 14dp blur.
+        let glow = if pal.dark { 0.55 } else { 0.35 };
+        cr.set_line_cap(gtk::cairo::LineCap::Round);
+        for (extra, a) in [(26.0, 0.10), (16.0, 0.16), (8.0, 0.24)] {
+            set(pal.accent, glow * a);
+            cr.set_line_width(STROKE + extra);
+            cr.arc(cx, cy, r, start, start + sweep);
             let _ = cr.stroke();
         }
+        // Drawn in short pieces so the colour runs along the ring: accent, lighter halfway round, accent.
+        cr.set_line_width(STROKE);
+        let n = ((sweep / std::f64::consts::TAU) * 120.0).ceil().max(1.0) as usize;
+        for i in 0..n {
+            let a0 = start + sweep * i as f64 / n as f64;
+            let a1 = start + sweep * (i + 1) as f64 / n as f64;
+            let pos = ((a0 + a1) / 2.0 - start) / std::f64::consts::TAU;
+            let f = 1.0 - (pos * 2.0 - 1.0).abs();
+            set(pal.accent.lerp(light, f as f32), 1.0);
+            cr.set_line_cap(if i > 0 && i + 1 < n { gtk::cairo::LineCap::Butt } else { gtk::cairo::LineCap::Round });
+            cr.arc(cx, cy, r, a0, a1 + 0.002);
+            let _ = cr.stroke();
+        }
+    });
+    // Fills up like the Android ring (tween 900 ms).
+    let a2 = area.clone();
+    let begin = std::time::Instant::now();
+    area.add_tick_callback(move |_, _| {
+        let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
+        let eased = 1.0 - (1.0 - p).powi(3);
+        shown.set(target * eased);
+        a2.queue_draw();
+        if p >= 1.0 { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
     });
     let o = gtk::Overlay::new();
     o.set_child(Some(&area));
@@ -218,7 +257,7 @@ fn cpu_ring(fraction: f64) -> gtk::Overlay {
     inner.set_valign(gtk::Align::Center);
     inner.set_halign(gtk::Align::Center);
     let num = gtk::Label::new(None);
-    num.set_markup(&format!("{}<span size=\"60%\">%</span>", fmt::percent(fraction)));
+    num.set_markup(&format!("{}<span size=\"21pt\" letter_spacing=\"0\">%</span>", fmt::percent(fraction)));
     num.add_css_class("big-number");
     inner.append(&num);
     inner.append(&gtk::Label::builder().label(t("CPU load")).css_classes(["muted"]).build());
@@ -276,9 +315,9 @@ fn meter(label: &str, value: &str, fraction: Option<f64>) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 6);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    row.append(&gtk::Label::builder().label(value).css_classes(["mono", "muted"]).build());
+    row.append(&gtk::Label::builder().label(value).css_classes(["data", "muted"]).build());
     if let Some(fr) = fraction {
-        row.append(&gtk::Label::builder().label(f("{a0}%", &[("a0", &fmt::percent(fr))])).css_classes(["mono", "heading"]).build());
+        row.append(&gtk::Label::builder().label(f("{a0}%", &[("a0", &fmt::percent(fr))])).css_classes(["data", "strong"]).build());
     }
     b.append(&row);
     let bar = parts::usage_bar(fraction, 101);
@@ -293,12 +332,17 @@ fn col(rrd: &[RrdPoint], key: &str, scale: f64) -> Vec<Option<f64>> {
 
 fn node_details(win: &Window, b: &gtk::Box, node: &NodeEntry, st: &NodeStatus, rrd: &[RrdPoint], disk_warn: u32, mem_warn: u32) {
     let cpus = if st.cpus > 0 { st.cpus } else { node.max_cpu as i64 };
-    let hero = gtk::Box::new(gtk::Orientation::Vertical, 8);
-    hero.add_css_class("hero");
-    hero.append(&cpu_ring(st.cpu));
+    // CtrlHeroCard: no box; the ring, the thread count under it, then the load history.
+    let hero = gtk::Box::new(gtk::Orientation::Vertical, 14);
+    hero.add_css_class("hero-card");
+    let top = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    top.append(&cpu_ring(st.cpu));
     if cpus > 0 {
-        hero.append(&gtk::Label::builder().label(f("{a0} threads", &[("a0", &cpus)])).css_classes(["muted"]).build());
+        let l = gtk::Label::builder().label(f("{a0} threads", &[("a0", &cpus)])).css_classes(["muted"]).build();
+        l.set_margin_top(8);
+        top.append(&l);
     }
+    hero.append(&top);
     let history: Vec<Option<f64>> = rrd[rrd.len().saturating_sub(24)..].iter().map(|p| p.v("cpu")).collect();
     if history.iter().filter(|v| v.is_some()).count() >= 2 {
         hero.append(&cpu_bars(history));
@@ -319,7 +363,7 @@ fn node_details(win: &Window, b: &gtk::Box, node: &NodeEntry, st: &NodeStatus, r
     }
     lines.push(f("IO delay {a0}%", &[("a0", &fmt::one(st.io_wait * 100.0))]));
     lines.push(f("Load {a0}", &[("a0", &st.load_avg.iter().map(|v| fmt::two(*v)).collect::<Vec<_>>().join("  "))]));
-    det.append(&gtk::Label::builder().label(lines.join("\n")).xalign(0.0).wrap(true).css_classes(["mono", "muted"]).build());
+    det.append(&gtk::Label::builder().label(lines.join("\n")).xalign(0.0).wrap(true).css_classes(["data", "muted"]).build());
     if st.swap_total > 0 {
         det.append(&meter(t("Swap"), &f("{a0} of {a1}", &[("a0", &fmt::bytes(st.swap_used)), ("a1", &fmt::bytes(st.swap_total))]), st.swap_fraction()));
     }
