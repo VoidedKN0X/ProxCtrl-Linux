@@ -503,7 +503,7 @@ pub fn forget_server(id: &str) {
     let st = last_check(id);
     if let Some(app) = APP.with(|a| a.borrow().clone()) {
         for k in st.active.iter().map(|k| base(k)).collect::<BTreeSet<_>>() {
-            app.withdraw_notification(&k);
+            crate::ntfyctrl::withdraw(&app, &k);
         }
     }
     cache::forget_server(id);
@@ -528,7 +528,7 @@ async fn run_checks() -> Vec<(Vec<Alert>, BTreeSet<String>)> {
 }
 
 fn post(app: &adw::Application, a: &Alert) {
-    let n = gio::Notification::new(&a.title);
+    let mut n = crate::ntfyctrl::Note::new(&a.title);
     if !a.text.is_empty() {
         n.set_body(Some(&a.text));
     }
@@ -543,7 +543,7 @@ fn post(app: &adw::Application, a: &Alert) {
         None => a.open.to_string(),
     };
     n.set_default_action_and_target_value("app.open", Some(&target.to_variant()));
-    app.send_notification(Some(&a.key), &n);
+    crate::ntfyctrl::send(app, Some(&a.key), &n);
 }
 
 // ---------------------------------------------------------------- scheduling
@@ -567,6 +567,18 @@ thread_local! {
 }
 
 pub fn push_state() -> PushState {
+    if crate::ntfyctrl::in_use() {
+        // NtfyCtrl holds the stream: its state, in the same words.
+        let p = prefs::load();
+        if !(p.notify_push && !p.push_server.is_empty() && !p.push_topic.is_empty()) {
+            return PushState::Off;
+        }
+        return match crate::ntfyctrl::stream_state(&p.push_server, &p.push_topic).as_deref() {
+            Some("connected") => PushState::Connected,
+            Some("waiting") | Some("failed") => PushState::Unavailable,
+            _ => PushState::Connecting,
+        };
+    }
     PUSH_STATE.with(|p| p.get())
 }
 
@@ -589,7 +601,7 @@ fn changed() {
 
 /// Whether ProxCtrl keeps running with the window closed (notifications on).
 pub fn keeps_running() -> bool {
-    prefs::load().notifications_in_use()
+    prefs::load().notifications_in_use() && !crate::ntfyctrl::in_use()
 }
 
 /// Whether a check is running now.
@@ -607,7 +619,13 @@ pub fn new_topic() -> String {
 
 /// One check now (Check now, a push, or the timer), even when polling is off. Checks never overlap.
 pub fn check_now() {
+    check_now_then(|| {});
+}
+
+/// `check_now`, then `done` (also when a check was already running).
+fn check_now_then(done: impl FnOnce() + 'static) {
     if CHECKING.with(|c| c.replace(true)) {
+        done();
         return;
     }
     changed();
@@ -617,7 +635,7 @@ pub fn check_now() {
         if let Some(app) = APP.with(|a| a.borrow().clone()) {
             for (posts, cancel) in &results {
                 for k in cancel {
-                    app.withdraw_notification(k);
+                    crate::ntfyctrl::withdraw(&app, k);
                 }
                 for a in posts {
                     post(&app, a);
@@ -625,7 +643,46 @@ pub fn check_now() {
             }
         }
         changed();
+        done();
     });
+}
+
+/// NtfyCtrl woke ProxCtrl: a push from Proxmox on its topic (shown and checked again, as its own
+/// stream did) or a due background check.
+pub fn on_wake(trigger: crate::ntfyctrl::Trigger, work: crate::ntfyctrl::Work) {
+    match trigger {
+        // The text decoded as on the stream (binary messages come base64-encoded).
+        crate::ntfyctrl::Trigger::Push { text: body, .. } => {
+            let p = prefs::reload();
+            if p.notify_push {
+                if let (Some(a), Some(app)) = (push_alert(&body, &p), APP.with(|a| a.borrow().clone())) {
+                    post(&app, &a);
+                }
+                // Something happened on the server: check again too.
+                check_now_then(move || work.finish());
+            }
+        }
+        crate::ntfyctrl::Trigger::Check | crate::ntfyctrl::Trigger::CheckKind(_) => check_now_then(move || work.finish()),
+    }
+}
+
+/// What NtfyCtrl does for ProxCtrl: the push topic and the check interval (as `apply`).
+fn registration(p: &prefs::Prefs) -> crate::ntfyctrl::Registration {
+    let push = p.notify_push && !p.push_server.is_empty() && !p.push_topic.is_empty();
+    crate::ntfyctrl::Registration {
+        name: "ProxCtrl",
+        enabled: p.notifications_in_use(),
+        topics: if push { vec![(p.push_server.clone(), p.push_topic.clone())] } else { vec![] },
+        check_every_min: if p.notify_polling { p.notify_interval.max(15) } else { 0 },
+        // At login ProxCtrl checked 20 seconds after it had started.
+        first_check_after_s: if p.notify_polling { 20 } else { 0 },
+        extra_checks: vec![],
+        push_min_gap_s: 0,
+        resident: false,
+        background_args: vec![],
+        categories: prefs::EVENTS.iter().map(|e| (e.to_string(), event_label(e).0.to_string(), p.event_on(e))).collect(),
+        settings_action: String::new(),
+    }
 }
 
 // ---------------------------------------------------------------- push (Push.kt)
@@ -836,6 +893,20 @@ pub async fn send_test(endpoint: String) -> bool {
 pub fn apply() {
     let p = prefs::load();
     let Some(app) = APP.with(|a| a.borrow().clone()) else { return };
+    if crate::ntfyctrl::in_use() {
+        // NtfyCtrl listens and keeps the time; ProxCtrl only checks when it's woken.
+        if let Some((_, id)) = TIMER.with(|t| t.borrow_mut().take()) {
+            id.remove();
+        }
+        PUSH.with(|x| x.replace(None));
+        PUSH_STATE.with(|x| x.set(PushState::Off));
+        HELD.with(|h| h.borrow_mut().take());
+        set_autostart(false);
+        crate::ntfyctrl::register(&registration(&p));
+        changed();
+        return;
+    }
+    crate::ntfyctrl::unregister();
     let want = if p.notify_polling { Some(p.notify_interval.max(15)) } else { None };
     let same = TIMER.with(|t| match t.borrow().as_ref() {
         Some((m, _)) => Some(*m) == want,
@@ -888,7 +959,7 @@ fn set_autostart(on: bool) {
 pub fn start(app: &adw::Application) {
     APP.with(|a| a.replace(Some(app.clone())));
     apply();
-    if prefs::load().notify_polling {
+    if prefs::load().notify_polling && !crate::ntfyctrl::in_use() {
         // A first check soon after start (login), so nothing waits for the first interval.
         glib::timeout_add_seconds_local_once(20, check_now);
     }
