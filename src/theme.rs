@@ -277,6 +277,7 @@ fn load_palette() {
 /// Call once at startup with the GResource prefix holding the CSS rules.
 pub fn init(resource_prefix: &str, choice: &str, wallpaper: bool, reduce_transparency: bool) {
     OPTIONS.with(|o| o.set((wallpaper, reduce_transparency)));
+    crate::ui::blurbar::set_enabled(!reduce_transparency);
     let sm = adw::StyleManager::default();
     sm.connect_dark_notify(|_| load_palette());
     // The phone's accent colour changed in its settings.
@@ -303,6 +304,7 @@ pub fn apply(choice: &str) {
 /// "Colour from wallpaper" and "Reduce transparency" (as on Android).
 pub fn set_options(wallpaper: bool, reduce_transparency: bool) {
     OPTIONS.with(|o| o.set((wallpaper, reduce_transparency)));
+    crate::ui::blurbar::set_enabled(!reduce_transparency);
     load_palette();
 }
 

@@ -102,7 +102,7 @@ Everything ProxCtrl for Android does, on a Linux phone:
 - **Ctrl Tonal look**: every screen in deep tones of one colour (soft light ones in light mode),
   worked out from ProxCtrl's yellow or, with **Colour from wallpaper** (on by default), from the
   phone's accent colour; solid rounded cards, the CPU load as a glowing ring, a floating pill tab
-  bar, **Reduce transparency**, light ticks through feedbackd on switches and tabs, and the system
+  bar that blurs what scrolls under it, **Reduce transparency**, light ticks through feedbackd on switches and tabs, and the system
   fonts only. System, Light, Dark and Pure black themes, a tablet layout, and English, Dutch, French
   and German following the phone's language. And a hidden easter egg.
 
@@ -146,7 +146,9 @@ For checking screens on a phone: `PROXCTRL_TEST=1` runs a separate test instance
 (`com.vknxworks.ProxCtrl.Test`, its own keyring items; use it with temporary `XDG_CONFIG_HOME`,
 `XDG_DATA_HOME` and `XDG_CACHE_HOME`), `PROXCTRL_TAB=overview|guests|storage|tasks|node` opens a tab,
 `PROXCTRL_PAGE=you|settings|guest/<id>|…` a screen, and `PROXCTRL_TEST_SETUP="address,token id,secret"`
-fills in the setup form.
+fills in the setup form. `PROXCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after
+that many seconds and prints the frame times; `CTRL_BLUR=0` turns the tab bar's blur off and
+`CTRL_BLUR_RADIUS=<px>` changes its radius (15 by default).
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <ProxCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
@@ -164,7 +166,6 @@ confirming "Forgot PIN?" with the phone's screen lock (no such prompt for apps; 
 enrolled it asks for that), marking copied console text as sensitive for keyboards, the console's
 rotate button (apps can't turn the screen), the Material You wallpaper palette (Phosh offers one
 accent colour, so the tones are worked out from it the way ProxCtrl works them out from its own
-yellow), the tab bar's blur of what scrolls under it (GTK can't blur behind a widget; the bar is
-see-through instead), the Android Share menu (console text is saved to a file
+yellow), the Android Share menu (console text is saved to a file
 you pick instead), and the Android Keystore/StrongBox (secrets and keys live in the keyring instead).
 On Android the ntfy app receives pushes; here ProxCtrl subscribes to your ntfy server itself.

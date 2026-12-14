@@ -188,3 +188,7 @@ row.accent-text .title { color: var(--ctrl-accent-text); }
 .tag-button { padding: 2px 4px; min-height: 0; }
 .console-page headerbar.ctrl-backbar { background: #000000; }
 .console-page headerbar .square-button { background: #1A1B1F; border-color: #26272D; color: #F4F5F7; }
+/* No blur (Reduce transparency, cairo, slow frames): the solid bar tone (blurbar.rs). */
+.ctrl-tabbar.solid { background: var(--ctrl-highest); }
+/* What the tab bar blurs has the window's own background, so the page never shows through sharp. */
+.blur-source { background: var(--window-bg-color); }
