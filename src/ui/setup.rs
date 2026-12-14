@@ -173,7 +173,7 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
     let method_label = widgets::label(t("Sign in with"));
     method_label.add_css_class("group-title");
     form_box.append(&method_label);
-    let seg = gtk::Box::builder().css_classes(["linked"]).homogeneous(true).margin_start(12).margin_end(12).build();
+    let seg = gtk::Box::builder().css_classes(["linked"]).homogeneous(true).margin_start(20).margin_end(20).build();
     let tok_b = gtk::ToggleButton::with_label(t("API token"));
     let pw_b = gtk::ToggleButton::with_label(t("Password"));
     pw_b.set_group(Some(&tok_b));
@@ -210,7 +210,7 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
     error.set_margin_top(10);
     error.set_visible(false);
     form_box.append(&error);
-    let connect = gtk::Button::builder().label(t("Connect")).css_classes(["cta"]).margin_start(12).margin_end(12).margin_top(16).build();
+    let connect = gtk::Button::builder().label(t("Connect")).css_classes(["cta"]).margin_start(20).margin_end(20).margin_top(16).build();
     form_box.append(&connect);
     let spinner = adw::Spinner::builder().width_request(24).height_request(24).margin_top(10).visible(false).build();
     form_box.append(&spinner);
@@ -630,7 +630,7 @@ fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, exist
     result_box.append(&g.root);
     result_box.append(&access_summary(&c.permissions, c.version.split('.').next().and_then(|x| x.parse().ok()).unwrap_or(0)));
     let editing = existing.is_some();
-    let save = gtk::Button::builder().label(if editing { t("Save") } else { t("Continue") }).css_classes(["cta"]).margin_start(12).margin_end(12).margin_top(16).build();
+    let save = gtk::Button::builder().label(if editing { t("Save") } else { t("Continue") }).css_classes(["cta"]).margin_start(20).margin_end(20).margin_top(16).build();
     let (win, c) = (win.clone(), Rc::new(c));
     save.connect_clicked(move |b| {
         let mut s = c.server.clone();

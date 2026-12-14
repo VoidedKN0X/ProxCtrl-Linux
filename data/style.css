@@ -40,12 +40,15 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 
 /* Sub screen top bars (ScreenTopBar): a 44 square back button with a thin edge, the title on the left
    (titleLarge: 20, semibold). */
-headerbar.ctrl-backbar { padding: 8px 12px 8px 20px; min-height: 64px; background: var(--window-bg-color); box-shadow: none; }
-headerbar.ctrl-backbar .square-button { margin-right: 14px; }
+/* With the header bar's own 6 a side: the back square 20 from the left, the last action 12 from the right
+   (ScreenTopBar: start Gutter, end 12). */
+headerbar.ctrl-backbar { padding: 8px 6px 8px 14px; min-height: 64px; background: var(--window-bg-color); box-shadow: none; }
+headerbar.ctrl-backbar .start > .square-button { margin-right: 14px; }
 headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
 .back-title { font-size: 20px; font-weight: 600; letter-spacing: -0.2px; }
 /* The top of a main tab (TabTitle): the wordmark and the profile picture, 60 tall. */
-headerbar.tab-header { padding: 8px 14px 4px 20px; min-height: 60px; box-shadow: none; }
+/* With the header bar's own 6 a side: the wordmark 20 in, the profile picture 20 from the right (Gutter). */
+headerbar.tab-header { padding: 8px 14px 4px 14px; min-height: 60px; box-shadow: none; }
 
 /* ProxCtrl */
 /* CtrlWordmark: "ProxCtrl", titleSmall in the muted tone. */

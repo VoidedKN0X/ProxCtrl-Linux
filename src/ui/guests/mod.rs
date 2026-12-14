@@ -175,7 +175,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     sel.append(&actions);
     head.add_named(&sel, Some("select"));
     root.append(&head);
-    let search = gtk::SearchEntry::builder().placeholder_text(t("Search by name or ID")).margin_start(12).margin_end(12).margin_top(4).margin_bottom(4).build();
+    let search = gtk::SearchEntry::builder().placeholder_text(t("Search by name or ID")).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).build();
     let search_rev = gtk::Revealer::builder().child(&search).build();
     root.append(&search_rev);
     let banner = gtk::Box::new(gtk::Orientation::Vertical, 0);
