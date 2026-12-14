@@ -709,6 +709,13 @@ fn trust_dialog(win: &Window, cert: &tls::CertInfo, changed: bool, on_trust: imp
         }
     });
     d.present(Some(win.widget()));
+    // Testing hook: PROXCTRL_TEST_SETUP also trusts the (test server's) certificate.
+    if std::env::var("PROXCTRL_TEST_SETUP").is_ok() {
+        glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || {
+            d.emit_by_name::<()>("response", &[&"ok"]);
+            d.force_close();
+        });
+    }
 }
 
 struct TfaDialog {
