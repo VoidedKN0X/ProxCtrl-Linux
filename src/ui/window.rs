@@ -72,7 +72,21 @@ impl Window {
         &self.0.nav
     }
     pub fn push(&self, p: &adw::NavigationPage) {
+        // A selectable label never selects itself (and shows the keyboard's selection handles) on focus.
+        if let Some(st) = gtk::Settings::default() {
+            st.set_gtk_label_select_on_focus(false);
+        }
         self.0.nav.push(p);
+        // AdwNavigationView focuses the new page's first text field: that would pop up the keyboard,
+        // which Android doesn't do. Tapping the field still does.
+        let page = p.downgrade();
+        gtk::glib::idle_add_local_once(move || {
+            if let Some(r) = page.upgrade().and_then(|p| p.root())
+                && r.focus().is_some_and(|f| f.is::<gtk::Text>() || f.is::<gtk::Label>() || f.is::<gtk::TextView>())
+            {
+                r.set_focus(None::<&gtk::Widget>);
+            }
+        });
     }
     pub fn pop(&self) {
         self.0.nav.pop();

@@ -261,7 +261,6 @@ pub fn status_dot(status: &str) -> gtk::Box {
 /// state from `updated_at` (Unix seconds). Says why and offers a retry.
 pub fn stale_banner(updated_at: i64, error: &anyhow::Error, retry: impl Fn() + 'static) -> gtk::Box {
     let reason = crate::ui::util::humanize(error);
-    let text = if updated_at > 0 { f("Showing what ProxCtrl last saw {a0}. {a1}", &[("a0", &crate::fmt::relative(updated_at)), ("a1", &reason)]) } else { reason };
     let b = gtk::Box::new(gtk::Orientation::Vertical, 4);
     b.add_css_class("banner");
     b.add_css_class("stale");
@@ -269,11 +268,29 @@ pub fn stale_banner(updated_at: i64, error: &anyhow::Error, retry: impl Fn() + '
     let icon = gtk::Image::from_icon_name("document-open-recent-symbolic");
     icon.set_valign(gtk::Align::Start);
     row.append(&icon);
-    row.append(&gtk::Label::builder().label(&text).wrap(true).xalign(0.0).hexpand(true).build());
+    let label = gtk::Label::builder().wrap(true).xalign(0.0).hexpand(true).build();
+    row.append(&label);
     b.append(&row);
     let btn = gtk::Button::builder().label(t("Retry")).css_classes(["flat"]).halign(gtk::Align::End).build();
     btn.connect_clicked(move |_| retry());
     b.append(&btn);
+    // While the connection banner says what's wrong (with its own Retry), this only says how old the
+    // view is: the same error is never shown twice.
+    let show = move |b: &gtk::Box, label: &gtk::Label, btn: &gtk::Button| {
+        let banner = session::access().error.is_some();
+        let why = if banner { String::new() } else { reason.clone() };
+        let text = if updated_at > 0 { f("Showing what ProxCtrl last saw {a0}. {a1}", &[("a0", &crate::fmt::relative(updated_at)), ("a1", &why)]).trim_end().to_string() } else { why };
+        label.set_label(&text);
+        btn.set_visible(!banner);
+        b.set_visible(!text.is_empty());
+    };
+    show(&b, &label, &btn);
+    let (wb, wl, wbtn) = (b.downgrade(), label.downgrade(), btn.downgrade());
+    session::watch_access(&b, move || {
+        if let (Some(b), Some(l), Some(btn)) = (wb.upgrade(), wl.upgrade(), wbtn.upgrade()) {
+            show(&b, &l, &btn);
+        }
+    });
     b
 }
 

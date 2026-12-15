@@ -297,6 +297,15 @@ fn show_history(st: &Rc<State>) {
             l.set_margin_start(18);
             l.set_margin_end(18);
             l.set_margin_top(12);
+            // While the connection banner above says what's wrong: not a second time here.
+            let hide = |l: &gtk::Label| l.set_visible(session::access().error.is_none());
+            hide(&l);
+            let w = l.downgrade();
+            session::watch_access(&l, move || {
+                if let Some(l) = w.upgrade() {
+                    hide(&l);
+                }
+            });
             st.history_box.append(&l);
         }
         (Some(list), _) if list.is_empty() => {
