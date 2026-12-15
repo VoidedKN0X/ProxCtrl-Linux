@@ -6,6 +6,8 @@ license = "GPL-3.0-only"
 description = "ProxCtrl for Linux phones: manage your Proxmox VE server (GTK4/libadwaita)"
 
 [features]
+# Test and measuring hooks (environment variables) for development; never in a release.
+testhooks = []
 default = ["vte"]
 # The terminal for container consoles and the node shell (libvte-2.91-gtk4, already on Phosh phones).
 # Builds without it (host checks) show a note instead of the terminal.

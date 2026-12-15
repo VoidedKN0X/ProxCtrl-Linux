@@ -146,9 +146,9 @@ For checking screens on a phone: `PROXCTRL_TEST=1` runs a separate test instance
 (`com.vknxworks.ProxCtrl.Test`, its own keyring items; use it with temporary `XDG_CONFIG_HOME`,
 `XDG_DATA_HOME` and `XDG_CACHE_HOME`), `PROXCTRL_TAB=overview|guests|storage|tasks|node` opens a tab,
 `PROXCTRL_PAGE=you|settings|guest/<id>|…` a screen, and `PROXCTRL_TEST_SETUP="address,token id,secret"`
-fills in the setup form. `PROXCTRL_TEST_FRAMES=<seconds>` scrolls the open tab's list for 4 s after
-that many seconds and prints the frame times; `CTRL_BLUR=0` turns the tab bar's blur off and
-`CTRL_BLUR_RADIUS=<px>` changes its radius (15 by default).
+fills in the setup form. In builds with the `testhooks` feature, `PROXCTRL_TEST_FRAMES=<seconds>`
+scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0`
+turns the tab bar's blur off and `CTRL_BLUR_RADIUS=<dp>` changes its radius (44 dp, as on Android).
 
 Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <ProxCtrl>/app/src/main/res`
 (with `data/i18n/manual-*.json` for the Linux-only wording).
