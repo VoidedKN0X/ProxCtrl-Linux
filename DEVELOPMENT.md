@@ -40,3 +40,10 @@ apps). `PROXCTRL_TEST_FONT=1.25` (or `CTRL_FONT_SCALE=1.25`) makes every text as
 setting at 125 %; with either, `TEST overflow` lines name anything that sticks out of the window.
 Closed screens are freed by `src/ui/release.rs` (shared and identical in every Ctrl app);
 `CTRL_TEST_RELEASE=1` prints whether each one really went.
+
+## Releases
+
+Releases are built by GitHub Actions, not on the PC (`.github/workflows/ci.yml`): bump `version` in
+`Cargo.toml`, write the release note as the commit message's body, push to main. The tests run first;
+then `scripts/make-release.sh` builds the tarball natively on aarch64 in Alpine edge, and the release is
+published with the tarball, its SHA-256 and a build attestation.
