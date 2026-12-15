@@ -434,7 +434,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
     };
     p.set_message(&message(), false);
     p.show_dots(0);
-    let page = adw::NavigationPage::builder().title(title).tag("pin").child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()).build();
+    let page = adw::NavigationPage::builder().title(title).child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()).build();
     let done = Rc::new(done);
     let wrong: Rc<dyn Fn(&str)> = {
         let p = p.clone();
@@ -647,7 +647,7 @@ async fn confirm_prompt(win: &Window) -> bool {
     let normal: Rc<dyn Fn() -> String> = Rc::new(|| t("ProxCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.").into());
     p.set_message(&normal(), false);
     p.show_dots(lock::pin_length());
-    let page = adw::NavigationPage::builder().title(t("Confirm the change")).tag("confirm").child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()).build();
+    let page = adw::NavigationPage::builder().title(t("Confirm the change")).child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()).build();
     let done = Rc::new(Cell::new(false));
     let finish: Rc<dyn Fn(bool)> = {
         let (tx, done, win, page) = (tx.clone(), done.clone(), win.clone(), page.clone());

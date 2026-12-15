@@ -625,9 +625,16 @@ pub fn line_chart(times: Vec<i64>, series: Vec<Series>, format: impl Fn(f64) -> 
     area.add_controller(drag);
     // Repaint with the new colours when the theme changes.
     let a2 = area.downgrade();
-    adw::StyleManager::default().connect_dark_notify(move |_| {
+    let id = adw::StyleManager::default().connect_dark_notify(move |_| {
         if let Some(a) = a2.upgrade() {
             a.queue_draw();
+        }
+    });
+    // The style manager lives for good: its handler goes with the chart (charts are drawn anew often).
+    let id = std::cell::Cell::new(Some(id));
+    crate::ui::release::on_close(&area, move || {
+        if let Some(id) = id.take() {
+            adw::StyleManager::default().disconnect(id);
         }
     });
     root

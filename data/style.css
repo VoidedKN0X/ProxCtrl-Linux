@@ -3,7 +3,7 @@
 /* Shapes: cards and grouped lists 28 (Island), hero tiles 22-24, controls 14, fields 16, dialogs 30, menus 16. */
 .card, list.boxed-list, .boxed-list { border-radius: 28px; background: var(--card-bg-color); border: none; box-shadow: none; }
 list.boxed-list > row { border-color: var(--ctrl-divider); }
-button:not(.circular):not(.flat):not(.pill):not(.ctrl-tab):not(.cta) { border-radius: 14px; }
+button:not(.circular):not(.flat):not(.pill):not(.ctrl-tab):not(.cta):not(.bulk-action):not(.console-button):not(.fab):not(.ov-guests-button):not(.pin-key):not(.power-button):not(.square-button):not(.task-filter) { border-radius: 14px; }
 entry, .entry, textview.ctrl-text { border-radius: 16px; }
 .dim-label, .caption-muted { color: var(--ctrl-muted); opacity: 1; }
 /* Row icons in small rounded tiles (RowIcon: 36, corners 12, the raised tone, icon 18 in the text colour). */

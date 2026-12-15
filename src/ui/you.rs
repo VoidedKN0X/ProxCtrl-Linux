@@ -38,7 +38,7 @@ pub fn open(win: &Window) {
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
     tv.set_content(Some(&widgets::scroll(&holder)));
-    let page = adw::NavigationPage::builder().title(t("You")).tag("you").child(&tv).build();
+    let page = adw::NavigationPage::builder().title(t("You")).child(&tv).build();
     win.push(&page);
 }
 
