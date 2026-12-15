@@ -60,7 +60,8 @@ impl Screen {
         if !(self.enabled)() {
             return;
         }
-        if let Some(o) = self.out.borrow().as_ref() {
+        let o = self.out.borrow().clone();
+        if let Some(o) = &o {
             let _ = o.try_send(Outgoing::Binary(m));
         }
     }

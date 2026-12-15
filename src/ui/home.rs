@@ -145,17 +145,38 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     win.widget().add_breakpoint(wide);
     win.set_tabs(Some(stack.clone()));
     // For checking screens on a device: PROXCTRL_TAB=guests, PROXCTRL_PAGE=you|settings|guest/100|…
-    if let Ok(t) = std::env::var("PROXCTRL_TAB") {
+    if let Ok(t) = crate::hook!("PROXCTRL_TAB") {
         stack.set_visible_child_name(&t);
     }
     // PROXCTRL_TEST_FRAMES=12 (testhooks builds): after 12 s, scrolls the open tab's list for 4 s and prints
     // the frame times.
     #[cfg(feature = "testhooks")]
     crate::ui::frametest::schedule(&stack, "PROXCTRL_TEST_FRAMES");
-    if let Ok(p) = std::env::var("PROXCTRL_PAGE") {
+    if let Ok(p) = crate::hook!("PROXCTRL_PAGE") {
         let w = win.clone();
         gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::open_target(&w, &p));
     }
+    no_text_focus(&stack);
     adw::NavigationPage::builder().title("ProxCtrl").tag("home").child(&overlay).build()
 }
 
+/// Opening a tab, or the window, never puts the cursor in a search field (that would pop up the
+/// keyboard), as on Android; tapping the field does.
+fn no_text_focus(stack: &adw::ViewStack) {
+    fn clear(w: &impl IsA<gtk::Widget>) {
+        if let Some(r) = w.root()
+            && r.focus().is_some_and(|f| f.is::<gtk::Text>())
+        {
+            r.set_focus(None::<&gtk::Widget>);
+        }
+    }
+    stack.connect_visible_child_name_notify(clear);
+    stack.connect_map(|s| {
+        let w = s.downgrade();
+        gtk::glib::idle_add_local_once(move || {
+            if let Some(s) = w.upgrade() {
+                clear(&s);
+            }
+        });
+    });
+}

@@ -77,6 +77,9 @@ pub struct Prefs {
     pub background_checks: bool,
     /// Background checks are on.
     pub notify_polling: bool,
+    /// "Run in the background": ProxCtrl keeps running after its window closes and starts at login
+    /// while notifications are on. Off: nothing runs while it's closed.
+    pub run_in_background: bool,
     /// Minutes between background checks: 15, 30 or 60.
     pub notify_interval: u32,
     /// Push from Proxmox through ntfy.
@@ -114,6 +117,7 @@ impl Default for Prefs {
             lock_timeout: "IMMEDIATELY".into(),
             background_checks: false,
             notify_polling: false,
+            run_in_background: true,
             notify_interval: 15,
             notify_push: false,
             notify_disabled: BTreeSet::new(),
@@ -212,6 +216,7 @@ pub fn save(p: &Prefs) {
     if let Ok(j) = serde_json::to_vec_pretty(p) {
         let tmp = path.with_extension("json.tmp");
         if std::fs::write(&tmp, j).is_ok() {
+            let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
             let _ = std::fs::rename(&tmp, &path);
         }
     }

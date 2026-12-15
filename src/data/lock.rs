@@ -64,6 +64,7 @@ fn store(s: &State) {
     if let Ok(j) = serde_json::to_vec_pretty(s) {
         let tmp = p.with_extension("json.tmp");
         if std::fs::write(&tmp, j).is_ok() {
+            let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
             let _ = std::fs::rename(&tmp, &p);
         }
     }

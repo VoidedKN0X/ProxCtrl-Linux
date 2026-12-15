@@ -86,7 +86,7 @@ mod tests {
     #[test]
     #[ignore]
     fn realms_with_pin() {
-        let base = std::env::var("PROXCTRL_MOCK").unwrap_or_else(|_| "https://127.0.0.1:18006".into());
+        let base = crate::hook!("PROXCTRL_MOCK").unwrap_or_else(|_| "https://127.0.0.1:18006".into());
         let rt = tokio::runtime::Runtime::new().unwrap();
         let info = super::super::tls::fetch_cert(&base).unwrap();
         eprintln!("cert {} {}", info.sha256, info.subject);

@@ -131,31 +131,16 @@ like a password). Tap **Copy commands** and run them in your node's shell as roo
 target `proxctrl` and four matchers (failed backups, fencing and replication, updates, system mail
 for ZFS and SMART) and send a test notification. The background checks keep running alongside.
 
-## Build
+## Privacy
 
-```sh
-scripts/make-sysroot.sh                          # once: the phone's libraries (Alpine aarch64)
-scripts/build-phone.sh --release                 # cross-build for the phone
-PHONE=user@172.16.42.1 scripts/install-phone.sh  # build and install into the phone's ~/.local
-scripts/make-release.sh                          # the release tarball
-cargo build --no-default-features                # quick check on a computer without VTE
-python3 -I scripts/make-icon.py <ProxCtrl>/app/src/main/res/ data/icons/com.vknxworks.ProxCtrl.png night
-```
+ProxCtrl only talks to the Proxmox servers you add (and, if you turn on push, your own ntfy server). No
+analytics, no crash reports, no third parties. Tokens and passwords stay in the phone's keyring; the
+app lock can seal them with your PIN. **Run in the background** (Settings › Notifications) decides
+whether ProxCtrl keeps running after you close it: off, nothing of ProxCtrl runs or starts at login.
 
-For checking screens on a phone: `PROXCTRL_TEST=1` runs a separate test instance
-(`com.vknxworks.ProxCtrl.Test`, its own keyring items; use it with temporary `XDG_CONFIG_HOME`,
-`XDG_DATA_HOME` and `XDG_CACHE_HOME`), `PROXCTRL_TAB=overview|guests|storage|tasks|node` opens a tab,
-`PROXCTRL_PAGE=you|settings|guest/<id>|…` a screen, and `PROXCTRL_TEST_SETUP="address,token id,secret"`
-fills in the setup form. In builds with the `testhooks` feature, `PROXCTRL_TEST_FRAMES=<seconds>`
-scrolls the open tab's list for 4 s after that many seconds and prints the frame times; `CTRL_BLUR=0`
-turns the tab bar's blur off and `CTRL_BLUR_RADIUS=<dp>` changes its radius (44 dp, as on Android).
+## Not possible on Phosh
 
-Translations come from the Android app's strings: `python3 -I scripts/i18n.py table . <ProxCtrl>/app/src/main/res`
-(with `data/i18n/manual-*.json` for the Linux-only wording).
-
-License: GPL-3.0-only, like ProxCtrl.
-
-Not possible on Phosh: **Hide in screenshots**, **Hide in recent apps** and keeping the sign-in, PIN
+**Hide in screenshots**, **Hide in recent apps** and keeping the sign-in, PIN
 and password screens out of screenshots (apps can't hide themselves from screenshots or the app
 switcher there; the two switches are still kept in exported settings files), hiding other apps'
 floating windows over confirmations (Phosh has none), the Android battery-optimisation advice and the
@@ -169,3 +154,11 @@ accent colour, so the tones are worked out from it the way ProxCtrl works them o
 yellow), the Android Share menu (console text is saved to a file
 you pick instead), and the Android Keystore/StrongBox (secrets and keys live in the keyring instead).
 On Android the ntfy app receives pushes; here ProxCtrl subscribes to your ntfy server itself.
+
+## Development
+
+Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## License
+
+GPL-3.0-only, like ProxCtrl.

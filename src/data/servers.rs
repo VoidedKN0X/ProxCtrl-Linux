@@ -171,6 +171,7 @@ fn write_file(f: &File) -> anyhow::Result<()> {
     }
     let tmp = p.with_extension("json.tmp");
     std::fs::write(&tmp, serde_json::to_vec_pretty(f)?)?;
+    let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
     std::fs::rename(&tmp, &p)?;
     sync_read_only(&f.servers);
     Ok(())

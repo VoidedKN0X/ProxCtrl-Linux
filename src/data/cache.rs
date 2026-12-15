@@ -49,6 +49,7 @@ pub fn write(kind: &str, server_id: &str, text: &str) {
     };
     let tmp = p.with_extension("tmp");
     if std::fs::write(&tmp, bytes).is_ok() {
+        let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
         let _ = std::fs::rename(&tmp, &p);
     }
 }

@@ -36,7 +36,7 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 /* The tabs: 48 tall; the selected one a soft block (16) of the deeper accent tone with icon and name. */
 .ctrl-tab { min-width: 48px; min-height: 48px; padding: 0; margin: 6px 0; border-radius: 16px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
 .ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 16px; }
-.ctrl-tab-label { font-weight: 600; font-size: 14px; }
+.ctrl-tab-label { font-weight: 600; font-size: 10.5pt; }
 
 /* Sub screen top bars (ScreenTopBar): a 44 square back button with a thin edge, the title on the left
    (titleLarge: 20, semibold). */
@@ -45,31 +45,31 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 headerbar.ctrl-backbar { padding: 8px 6px 8px 14px; min-height: 64px; background: var(--window-bg-color); box-shadow: none; }
 headerbar.ctrl-backbar .start > .square-button { margin-right: 14px; }
 headerbar.ctrl-backbar .square-button image { -gtk-icon-size: 20px; }
-.back-title { font-size: 20px; font-weight: 600; letter-spacing: -0.2px; }
+.back-title { font-size: 15pt; font-weight: 600; letter-spacing: -0.2px; }
 /* The top of a main tab (TabTitle): the wordmark and the profile picture, 60 tall. */
 /* With the header bar's own 6 a side: the wordmark 20 in, the profile picture 20 from the right (Gutter). */
 headerbar.tab-header { padding: 8px 14px 4px 14px; min-height: 60px; box-shadow: none; }
 
 /* ProxCtrl */
 /* CtrlWordmark: "ProxCtrl", titleSmall in the muted tone. */
-.ctrl-wordmark { font-weight: 600; font-size: 15px; color: var(--ctrl-muted); }
+.ctrl-wordmark { font-weight: 600; font-size: 11.25pt; color: var(--ctrl-muted); }
 /* TabTitle: headlineSmall, semibold, right under the wordmark. */
-.tab-title { font-size: 24px; font-weight: 600; letter-spacing: -0.5px; margin: 0 20px 10px 20px; }
+.tab-title { font-size: 18pt; font-weight: 600; letter-spacing: -0.5px; margin: 0 20px 10px 20px; }
 /* CtrlSectionLabel (CtrlType.Label): the system font, 11, medium, upper case. */
-.ctrl-label { font-size: 11px; font-weight: 500; letter-spacing: 0; color: var(--ctrl-muted); }
+.ctrl-label { font-size: 8.25pt; font-weight: 500; letter-spacing: 0; color: var(--ctrl-muted); }
 /* Group: 8 above and below, the label and the footer 16 in from the card's edge. */
 .group-title { margin: 14px 36px 8px 36px; }
-.group-footer { margin: 8px 24px 0 36px; font-size: 12px; color: var(--ctrl-muted); }
+.group-footer { margin: 8px 24px 0 36px; font-size: 9pt; color: var(--ctrl-muted); }
 .group-body { margin: 0 20px; }
 /* CtrlType.Mono: small data readouts in the system font. True monospace (.mono, .log) stays for code-like text. */
-.data { font-size: 12px; font-feature-settings: "tnum"; }
+.data { font-size: 9pt; font-feature-settings: "tnum"; }
 .mono { font-family: monospace; }
 .numeric { font-feature-settings: "tnum"; }
 .strong { font-weight: 600; }
 .poster { border-radius: 14px; background: var(--ctrl-raised); }
 .poster-small { border-radius: 10px; background: var(--ctrl-raised); }
 .backdrop { background: var(--ctrl-raised); }
-.chip { padding: 1px 8px; border-radius: 9px; font-size: 11px; font-weight: 600; background: var(--ctrl-raised); color: var(--ctrl-muted); }
+.chip { padding: 1px 8px; border-radius: 9px; font-size: 8.25pt; font-weight: 600; background: var(--ctrl-raised); color: var(--ctrl-muted); }
 .chip-accent { background: var(--accent-bg-color); color: var(--accent-fg-color); }
 .chip-strong { background: var(--window-fg-color); color: var(--window-bg-color); }
 .chip-error { background: var(--ctrl-error-container); color: var(--ctrl-on-error-container); }
@@ -81,7 +81,7 @@ headerbar.tab-header { padding: 8px 14px 4px 14px; min-height: 60px; box-shadow:
 .status-dot.error { background: var(--error-color); }
 .status-dot.warning { background: var(--ctrl-warning); }
 /* CtrlType.MonoStatus: the system font, 11, medium. */
-.status-text { font-size: 11px; font-weight: 500; }
+.status-text { font-size: 8.25pt; font-weight: 500; }
 .accent-text { color: var(--ctrl-accent-text); }
 .error-text { color: var(--error-color); }
 .warning-text { color: var(--ctrl-warning); }
@@ -108,9 +108,9 @@ progressbar.ctrl-progress.idle progress { background: var(--ctrl-stopped); }
 .banner.info { background: var(--card-bg-color); }
 .banner.running { background: var(--ctrl-raised); }
 .banner.ok { background: color-mix(in srgb, var(--accent-bg-color) 18%, var(--card-bg-color)); }
-.stat-value { font-size: 22px; font-weight: 600; letter-spacing: -0.6px; }
+.stat-value { font-size: 16.5pt; font-weight: 600; letter-spacing: -0.6px; }
 /* CtrlType.BigNumber: 64, bold, tight. */
-.big-number { font-size: 64px; font-weight: 700; letter-spacing: -3.2px; }
+.big-number { font-size: 48pt; font-weight: 700; letter-spacing: -3.2px; }
 .server-chips button, .filter-chips button { border-radius: 12px; padding: 4px 12px; min-height: 0; }
 .server-chips button, .filter-chips button { border-radius: 999px; background: var(--card-bg-color); border: 1px solid var(--ctrl-border); }
 .server-chips button:checked, .filter-chips button:checked { background: var(--ctrl-strong); color: var(--ctrl-on-strong); border-color: transparent; }
@@ -124,8 +124,8 @@ progressbar.ctrl-progress.idle progress { background: var(--ctrl-stopped); }
 .selection-bar { padding: 6px 10px; margin: 0 20px 28px 20px; border-radius: 28px; background: var(--ctrl-highest); border: 1px solid var(--ctrl-bar-edge); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4); }
 .pin-dot { min-width: 10px; min-height: 10px; border-radius: 5px; border: 2px solid var(--ctrl-pin-empty); background: transparent; }
 .pin-dot.filled { background: var(--accent-bg-color); border-color: var(--accent-bg-color); }
-.pin-key { min-width: 72px; min-height: 60px; border-radius: 22px; font-size: 26px; font-weight: 500; }
-.lock-brand { font-size: 11px; font-weight: 500; letter-spacing: 1.5px; color: var(--ctrl-muted); }
+.pin-key { min-width: 72px; min-height: 60px; border-radius: 22px; font-size: 19.5pt; font-weight: 500; }
+.lock-brand { font-size: 8.25pt; font-weight: 500; letter-spacing: 1.5px; color: var(--ctrl-muted); }
 .log { font-family: monospace; font-size: 0.82em; }
 .log-error { color: var(--error-color); }
 .log-warn { color: var(--ctrl-warning); }
@@ -153,9 +153,9 @@ textview.task-log, textview.task-log text { background: transparent; font-size: 
 /* overview+node */
 .ov-node { margin: 8px 20px 10px 20px; }
 /* CtrlType.Display: the node name, 56, bold, tight. */
-.ov-display { font-size: 56px; font-weight: 700; letter-spacing: -2.2px; }
+.ov-display { font-size: 42pt; font-weight: 700; letter-spacing: -2.2px; }
 /* CtrlType.Readout at 22: semibold, tight. */
-.ov-readout { font-size: 22px; font-weight: 600; letter-spacing: -0.6px; }
+.ov-readout { font-size: 16.5pt; font-weight: 600; letter-spacing: -0.6px; }
 .ov-guests-button { margin: 14px 20px 0 20px; padding: 10px 4px; border-radius: 14px; }
 .status-dot.big-dot { min-width: 12px; min-height: 12px; border-radius: 3px; }
 row.critical-title .title { color: var(--error-color); }

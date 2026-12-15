@@ -1288,5 +1288,7 @@
 "{n} updates available": "{n} Updates verfügbar",
 "{n} updates available on {a1}": "{n} Updates auf {a1} verfügbar",
 "{{guestname}}, {{vmid}}, {{node}} and {{cluster}} are filled in": "{{guestname}}, {{vmid}}, {{node}} und {{cluster}} werden ausgefüllt",
-"—": "—"
+"—": "—",
+"Run in the background": "Im Hintergrund ausführen",
+"Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Lässt ProxCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Prüfungen und keine Push-Benachrichtigungen, solange es geschlossen ist."
 }

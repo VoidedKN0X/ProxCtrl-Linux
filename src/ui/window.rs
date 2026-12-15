@@ -88,7 +88,8 @@ impl Window {
     /// Shows a main tab ("overview", "guests", "storage", "tasks", "node"), closing pushed screens.
     pub fn select_tab(&self, name: &str) {
         self.0.nav.pop_to_tag("home");
-        if let Some(s) = self.0.tabs.borrow().as_ref() {
+        let s = self.0.tabs.borrow().clone();
+        if let Some(s) = &s {
             s.set_visible_child_name(name);
         }
     }
@@ -108,7 +109,7 @@ impl Window {
             crate::data::session::changed();
         });
         crate::ui::lock::start_confirm_channel();
-        if std::env::var("PROXCTRL_DEBUG").as_deref() == Ok("size") {
+        if crate::hook!("PROXCTRL_DEBUG").as_deref() == Ok("size") {
             let w = self.clone();
             gtk::glib::timeout_add_local_once(std::time::Duration::from_secs(4), move || w.report_wide());
         }

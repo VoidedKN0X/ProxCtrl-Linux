@@ -52,6 +52,13 @@ fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
             r();
         }));
     }
+    {
+        let r = rebuild.clone();
+        g.add(&widgets::switch_row(t("Run in the background"), Some(t("Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.")), Some("system-run-symbolic"), s.run_in_background, move |on| {
+            update(|p| p.run_in_background = on);
+            r();
+        }));
+    }
     if s.notify_polling {
         let options = prefs::INTERVALS.iter().map(|m| (*m, p("{n} minute", "{n} minutes", *m as i64, &[]))).collect();
         g.add(&widgets::choice_row(win, t("Check every"), Some("appointment-soon-symbolic"), options, s.notify_interval, |m| update(|p| p.notify_interval = m)));

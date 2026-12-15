@@ -359,7 +359,8 @@ fn mib_field(body: &gtk::Box, label: &str, value: &str, check: impl Fn(&str) -> 
     let hh = holder.clone();
     let hint = value.parse::<i64>().ok().map(common::mib);
     let (row, h) = common::field(body, label, value, Kind::Digits(8), hint.as_deref(), check, move |v| {
-        if let Some(h) = hh.borrow().as_ref() {
+        let h = hh.borrow().clone();
+        if let Some(h) = &h {
             h.set_label(&v.parse::<i64>().ok().map(common::mib).unwrap_or_default());
         }
         on(v);
@@ -544,7 +545,8 @@ fn render(body: &gtk::Box, step: usize, st: &St, ww: &std::rc::Weak<Wizard>, pve
             {
                 let custom = custom.clone();
                 common::chips(body, CPU_TYPES.iter().map(|c| (c.to_string(), c.to_string())).collect(), Some(s.cpu_type.clone()), |_| true, move |v| {
-                    if let Some(r) = custom.borrow().as_ref() {
+                    let r = custom.borrow().clone();
+                    if let Some(r) = &r {
                         r.set_text(&v);
                     }
                 });

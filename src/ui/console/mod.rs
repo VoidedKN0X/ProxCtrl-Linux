@@ -389,7 +389,8 @@ fn apply_mods(data: &str, ctrl: bool, alt: bool) -> String {
 
 impl Console {
     fn send(&self, m: Outgoing) {
-        if let Some(o) = self.out.borrow().as_ref() {
+        let o = self.out.borrow().clone();
+        if let Some(o) = &o {
             let _ = o.try_send(m);
         }
     }

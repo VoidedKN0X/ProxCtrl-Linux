@@ -206,7 +206,14 @@ fn filter_chip<T: Clone + PartialEq + 'static>(st: &Rc<State>, label: &str, sele
     };
     let b = gtk::Button::builder().css_classes(["task-filter"]).build();
     let content = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    content.append(&gtk::Label::builder().label(&text).ellipsize(gtk::pango::EllipsizeMode::End).max_width_chars(18).build());
+    // Whole words: the row scrolls sideways when the chips don't fit, they're never cut to "St…".
+    let l = gtk::Label::builder().label(&text).build();
+    if text.chars().count() > 24 {
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+        l.set_width_chars(18);
+        l.set_max_width_chars(18);
+    }
+    content.append(&l);
     content.append(&gtk::Image::from_icon_name("pan-down-symbolic"));
     b.set_child(Some(&content));
     if selected.is_some() {
@@ -475,8 +482,8 @@ pub fn content(win: &Window, fixed_vmid: Option<i64>, header: Option<gtk::Widget
     history_title.add_css_class("group-title");
     body.append(&history_title);
     let filters = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    filters.set_margin_start(14);
-    filters.set_margin_end(14);
+    filters.set_margin_start(20);
+    filters.set_margin_end(20);
     filters.set_margin_bottom(6);
     let filter_scroll = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&filters).build();
     body.append(&filter_scroll);

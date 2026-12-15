@@ -91,5 +91,7 @@
 "{n} hours ago": "vor {n} Stunden",
 "{n} minute ago": "vor {n} Minute",
 "{n} minutes ago": "vor {n} Minuten",
-"—": "—"
+"—": "—",
+"Run in the background": "Im Hintergrund ausführen",
+"Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Lässt ProxCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Prüfungen und keine Push-Benachrichtigungen, solange es geschlossen ist."
 }

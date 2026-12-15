@@ -17,7 +17,7 @@ static RT: OnceLock<Runtime> = OnceLock::new();
 pub fn rt() -> &'static Runtime {
     RT.get_or_init(|| {
         tokio::runtime::Builder::new_multi_thread()
-            .worker_threads(4)
+            .worker_threads(2)
             .thread_name("proxctrl-rt")
             .enable_all()
             .build()

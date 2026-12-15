@@ -1288,5 +1288,7 @@
 "{n} updates available": "{n} mises à jour disponibles",
 "{n} updates available on {a1}": "{n} mises à jour disponibles sur {a1}",
 "{{guestname}}, {{vmid}}, {{node}} and {{cluster}} are filled in": "{{guestname}}, {{vmid}}, {{node}} et {{cluster}} sont remplis automatiquement",
-"—": "—"
+"—": "—",
+"Run in the background": "Fonctionner en arrière-plan",
+"Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Garde ProxCtrl actif après sa fermeture et le lance à la connexion. Désactivé : ni vérifications ni notifications push tant qu'il est fermé."
 }

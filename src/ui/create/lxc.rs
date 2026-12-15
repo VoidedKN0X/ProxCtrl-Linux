@@ -428,7 +428,8 @@ fn render(body: &gtk::Box, step: usize, st: &St, ww: &std::rc::Weak<Wizard>, win
                 let (st, mismatch) = (st.clone(), mismatch.clone());
                 move || {
                     let s = st.borrow();
-                    if let Some(h) = mismatch.borrow().as_ref() {
+                    let h = mismatch.borrow().clone();
+                    if let Some(h) = &h {
                         let bad = !s.password2.is_empty() && s.password2 != s.password;
                         h.set_visible(bad);
                     }
@@ -494,7 +495,8 @@ fn render(body: &gtk::Box, step: usize, st: &St, ww: &std::rc::Weak<Wizard>, win
                 let hh = h_holder.clone();
                 let made = common::field(body, t("Memory (MiB)"), &s.memory, Kind::Digits(8), mem_hint.as_deref(), |v| v.parse::<i64>().is_ok_and(|m| m >= 16), move |v| {
                     st.borrow_mut().memory = v.to_string();
-                    if let Some(h) = hh.borrow().as_ref() {
+                    let h = hh.borrow().clone();
+                    if let Some(h) = &h {
                         h.set_label(&v.parse::<i64>().ok().map(common::mib).unwrap_or_default());
                     }
                     upd();
@@ -512,7 +514,8 @@ fn render(body: &gtk::Box, step: usize, st: &St, ww: &std::rc::Weak<Wizard>, win
                 let swap_hint = s.swap.parse::<i64>().ok().map(common::mib);
                 let made = common::field(body, t("Swap (MiB)"), &s.swap, Kind::Digits(8), swap_hint.as_deref(), |v| v.parse::<i64>().is_ok(), move |v| {
                     st.borrow_mut().swap = v.to_string();
-                    if let Some(h) = hh.borrow().as_ref() {
+                    let h = hh.borrow().clone();
+                    if let Some(h) = &h {
                         h.set_label(&v.parse::<i64>().ok().map(common::mib).unwrap_or_default());
                     }
                     upd();
