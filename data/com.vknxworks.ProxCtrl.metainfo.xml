@@ -21,6 +21,24 @@
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.ProxCtrl.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Your Proxmox node at a glance</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/ProxCtrl-Linux/main/data/screenshots/1-overview.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Virtual machines and containers</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/ProxCtrl-Linux/main/data/screenshots/2-guests.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Storage</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/ProxCtrl-Linux/main/data/screenshots/3-storage.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Node details</caption>
+      <image>https://raw.githubusercontent.com/VoidedKN0X/ProxCtrl-Linux/main/data/screenshots/4-node.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/VoidedKN0X/ProxCtrl-Linux</url>
   <url type="bugtracker">https://github.com/VoidedKN0X/ProxCtrl-Linux/issues</url>
   <url type="vcs-browser">https://github.com/VoidedKN0X/ProxCtrl-Linux</url>

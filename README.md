@@ -9,6 +9,10 @@ Ctrl Tonal look of the Android app (1.17). No Android runtime, no emulation, no 
 are native too (a VTE terminal for containers and the node shell, and a built-in VNC client for VM
 screens).
 
+## Screenshots
+
+<p><img src="data/screenshots/1-overview.png" width="200" alt="Your Proxmox node at a glance"> <img src="data/screenshots/2-guests.png" width="200" alt="Virtual machines and containers"> <img src="data/screenshots/3-storage.png" width="200" alt="Storage"></p>
+
 ## Install on your phone (postmarketOS / Alpine, aarch64)
 
 **With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
