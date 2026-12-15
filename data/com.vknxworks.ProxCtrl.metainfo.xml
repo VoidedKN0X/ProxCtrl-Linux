@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.vknxworks.ProxCtrl</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>ProxCtrl</name>
+  <summary>Manage your Proxmox VE server: guests, storage, tasks and the node</summary>
+  <developer id="com.vknxworks">
+    <name>VKNXWorks</name>
+  </developer>
+  <description>
+    <p>ProxCtrl manages your Proxmox VE 8 or 9 server. It is the Linux version of ProxCtrl for Android, and its consoles are native too: a terminal for containers and the node shell, and a built-in VNC client for VM screens.</p>
+    <p>Written natively in Rust with GTK 4 and libadwaita for postmarketOS and other Linux phones with Phosh: no Android runtime, no emulation, no web view.</p>
+    <ul>
+      <li>Overview of nodes, guests and storage</li>
+      <li>Create, start, stop and manage virtual machines and containers</li>
+      <li>Snapshots, backups and firewall rules</li>
+      <li>Native consoles for containers, VMs and the node</li>
+      <li>Tasks, clusters and notifications</li>
+      <li>Several servers, and works offline with the last data</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">com.vknxworks.ProxCtrl.desktop</launchable>
+  <url type="homepage">https://github.com/VoidedKN0X/ProxCtrl-Linux</url>
+  <url type="bugtracker">https://github.com/VoidedKN0X/ProxCtrl-Linux/issues</url>
+  <url type="vcs-browser">https://github.com/VoidedKN0X/ProxCtrl-Linux</url>
+  <categories>
+    <category>System</category>
+    <category>Network</category>
+    <category>Monitor</category>
+  </categories>
+  <provides>
+    <binary>proxctrl</binary>
+  </provides>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>touch</control>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="1.0.6" date="2026-12-15">
+      <description>
+        <p>Full review: memory leaks fixed, lower idle battery use, smoother scrolling with the Android blur, text grows with the system text size, no keyboard popping up on page open, a "Run in the background" switch where the app can run in the background, translations and dates in your language, and many smaller look and stability fixes.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.6</url>
+    </release>
+    <release version="1.0.5" date="2026-12-14">
+      <description>
+        <p>Can hand its notifications to NtfyCtrl, the shared ntfy service: one small background process for all Ctrl apps instead of each app staying resident. Notifications look exactly the same. Without NtfyCtrl the app works on its own as before.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.5</url>
+    </release>
+    <release version="1.0.4" date="2026-12-14">
+      <description>
+        <p>Screens line up with the Android app: content and top bars 20 px from both edges, no doubled top bar padding.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.4</url>
+    </release>
+    <release version="1.0.3" date="2026-12-14">
+      <description>
+        <p>The Ctrl Tonal look of the Android app: colours from one tone (colour from the system accent by default), floating tab bar, new hero, cards, switches and top bars, new app icon, system fonts. CPU ring on the Overview.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.3</url>
+    </release>
+    <release version="1.0.2" date="2026-12-13">
+      <description>
+        <p>The app could make two encryption keys at once and lose data sealed with the first; background checks could hang the first time they needed the keyring.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.2</url>
+    </release>
+    <release version="1.0.1" date="2026-12-13">
+      <description>
+        <p>Background checks could hang the first time they needed the keyring.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.1</url>
+    </release>
+    <release version="1.0.0" date="2026-12-13">
+      <description>
+        <p>First release.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.0</url>
+    </release>
+  </releases>
+</component>
