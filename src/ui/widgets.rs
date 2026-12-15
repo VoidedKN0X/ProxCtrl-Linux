@@ -15,7 +15,7 @@ use crate::rt;
 use crate::ui::window::Window;
 
 /// Space under a tab's content for the floating tab bar.
-pub const BOTTOM_CLEARANCE: i32 = 104;
+pub const BOTTOM_CLEARANCE: i32 = 88;
 
 // ---------------------------------------------------------------- pages
 
