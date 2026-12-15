@@ -196,12 +196,18 @@ fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, rrd
 /// The CPU load as the Pulse hero ring (CtrlHeroRing): one ring showing the load in the accent, a sweep
 /// from the accent to a lighter tint and back, over a soft glow, with the number inside. 236 by 236 with
 /// an 18 wide stroke, filling up over 0.9 s.
-fn cpu_ring(fraction: f64) -> gtk::Overlay {
+fn cpu_ring(node: &str, fraction: f64) -> gtk::Overlay {
     const SIZE: i32 = 236;
     const STROKE: f64 = 18.0;
     let area = gtk::DrawingArea::builder().content_width(SIZE).content_height(SIZE).halign(gtk::Align::Center).build();
-    let shown = std::rc::Rc::new(std::cell::Cell::new(0.0f64));
     let target = fraction.clamp(0.0, 1.0);
+    // The overview is built again on every refresh (5 s): the ring moves on from where it was, as
+    // Compose's animateFloatAsState does, instead of filling up from nothing each time.
+    thread_local! {
+        static LAST: std::cell::RefCell<std::collections::HashMap<String, f64>> = Default::default();
+    }
+    let from = LAST.with(|l| l.borrow_mut().insert(node.to_string(), target)).unwrap_or(0.0);
+    let shown = std::rc::Rc::new(std::cell::Cell::new(from));
     let sh = shown.clone();
     let sg = shown.clone();
     area.set_draw_func(move |_, cr, w, h| {
@@ -235,15 +241,17 @@ fn cpu_ring(fraction: f64) -> gtk::Overlay {
         }
     });
     // Fills up like the Android ring (tween 900 ms).
-    let a2 = area.clone();
-    let begin = std::time::Instant::now();
-    area.add_tick_callback(move |_, _| {
-        let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
-        let eased = 1.0 - (1.0 - p).powi(3);
-        shown.set(target * eased);
-        a2.queue_draw();
-        if p >= 1.0 { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
-    });
+    if (target - from).abs() > f64::EPSILON {
+        let a2 = area.clone();
+        let begin = std::time::Instant::now();
+        area.add_tick_callback(move |_, _| {
+            let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
+            let eased = 1.0 - (1.0 - p).powi(3);
+            shown.set(from + (target - from) * eased);
+            a2.queue_draw();
+            if p >= 1.0 { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
+        });
+    }
     let o = gtk::Overlay::new();
     // The glow (CtrlHeroRing): the lit arc at 55% (35% in light mode) under the ring, blurred 14 like
     // Compose's blur(14.dp) (glow.rs).
@@ -314,7 +322,11 @@ fn stat_card(label: &str, used: i64, total: i64, fraction: Option<f64>, warn: u3
     c.set_hexpand(true);
     c.append(&widgets::label(label));
     let v = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["ov-readout"]).build();
-    v.set_markup(&format!("{}<span size=\"60%\" alpha=\"60%\"> / {}</span>", glib::markup_escape_text(&fmt::bytes(used)), glib::markup_escape_text(&fmt::bytes(total))));
+    // Both amounts kept whole, with the one place to wrap before the slash ("40.0 GiB", then
+    // "/ 64.0 GiB" below), never "40.0" / "GiB" or "GiB" alone: no-break spaces inside the amounts, and a
+    // zero-width space before the slash, since line breaking never breaks before a slash otherwise.
+    let nb = |s: String| s.replace(' ', "\u{a0}");
+    v.set_markup(&format!("{}<span size=\"60%\" alpha=\"60%\"> \u{200b}/\u{a0}{}</span>", glib::markup_escape_text(&nb(fmt::bytes(used))), glib::markup_escape_text(&nb(fmt::bytes(total)))));
     c.append(&v);
     let bar = parts::usage_bar(fraction, warn);
     bar.add_css_class("plain");
@@ -347,7 +359,7 @@ fn node_details(win: &Window, b: &gtk::Box, node: &NodeEntry, st: &NodeStatus, r
     let hero = gtk::Box::new(gtk::Orientation::Vertical, 14);
     hero.add_css_class("hero-card");
     let top = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    top.append(&cpu_ring(st.cpu));
+    top.append(&cpu_ring(&node.node, st.cpu));
     if cpus > 0 {
         let l = gtk::Label::builder().label(f("{a0} threads", &[("a0", &cpus)])).css_classes(["muted"]).build();
         l.set_margin_top(8);
