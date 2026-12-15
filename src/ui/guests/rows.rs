@@ -157,7 +157,7 @@ fn meter(label: &str, fraction: Option<f64>, warn: Option<u32>) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 3);
     b.set_hexpand(true);
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 0);
-    top.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["caption", "muted"]).build());
+    top.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
     let v = gtk::Label::builder().label(pct(fraction)).css_classes(["caption", "numeric"]).build();
     if let Some(w) = warn {
         match crate::ui::parts::usage_class(fraction, w) {
@@ -188,7 +188,7 @@ pub fn detailed(g: &Guest, colors: &TagColors, disk_warn: u32, selecting: bool, 
     } else {
         status_label(&g.status).to_string()
     };
-    top.append(&gtk::Label::builder().label(state).css_classes(["caption", "muted"]).build());
+    top.append(&gtk::Label::builder().label(state).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
     col.append(&top);
     if !g.lock.is_empty() || !g.ha_state.is_empty() {
         let mut parts = vec![];

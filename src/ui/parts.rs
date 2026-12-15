@@ -303,6 +303,7 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
         move || {
             while let Some(c) = holder.first_child() {
                 holder.remove(&c);
+                crate::ui::release::removed(&c);
             }
             let (Some(server), Some(error)) = (session::active(), session::access().error) else { return };
             if matches!(error, PveError::Locked) {
@@ -354,24 +355,61 @@ where
     Fut: Future<Output = bool> + 'static,
 {
     let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
-    let refresh = Rc::new(refresh);
+    // The owner keeps `refresh` (it usually holds the owner's screen); the loop only weakly, so a
+    // closed screen goes and its loop ends (release.rs).
+    let refresh = crate::ui::release::tie(owner, Rc::new(refresh));
+    // Off screen it waits for the owner to show or the window to become active: no timer meanwhile.
+    let (tx, rx) = async_channel::bounded::<()>(1);
+    {
+        let tx = tx.clone();
+        owner.connect_map(move |_| {
+            let _ = tx.try_send(());
+        });
+    }
     rt::spawn_local(async move {
         let mut wait = interval_s;
         let mut first = true;
         loop {
             let Some(w) = weak.upgrade() else { return };
-            let visible = w.is_mapped() && w.root().and_downcast::<gtk::Window>().is_some_and(|win| win.is_active() || first);
+            let win = w.root().and_downcast::<gtk::Window>();
+            let visible = w.is_mapped() && win.as_ref().is_some_and(|win| win.is_active() || first);
             drop(w);
             if visible {
                 first = false;
-                let ok = refresh().await;
+                let Some(f) = refresh.upgrade() else { return };
+                let ok = f().await;
+                drop(f);
                 wait = if ok { interval_s } else { (wait * 2).min(max_s) };
                 glib::timeout_future_seconds(wait).await;
             } else {
-                glib::timeout_future(std::time::Duration::from_millis(700)).await;
+                if let Some(win) = win {
+                    wake_when_active(&win, tx.clone());
+                }
+                if rx.recv().await.is_err() {
+                    return;
+                }
             }
         }
     });
+}
+
+thread_local! {
+    static WAITERS: std::cell::RefCell<Vec<async_channel::Sender<()>>> = const { std::cell::RefCell::new(Vec::new()) };
+    static HOOKED: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Sends on `tx` once the window is active again.
+fn wake_when_active(win: &gtk::Window, tx: async_channel::Sender<()>) {
+    WAITERS.with(|w| w.borrow_mut().push(tx));
+    if !HOOKED.with(|h| h.replace(true)) {
+        win.connect_is_active_notify(|w| {
+            if w.is_active() {
+                for t in WAITERS.with(|w| std::mem::take(&mut *w.borrow_mut())) {
+                    let _ = t.try_send(());
+                }
+            }
+        });
+    }
 }
 
 // ---------------------------------------------------------------- charts

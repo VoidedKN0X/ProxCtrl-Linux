@@ -981,6 +981,8 @@ impl Console {
         self.text_panel.append(&sc);
         self.text_panel.append(&self.text_empty);
         let empty = self.text_empty.clone();
+        // The buffer isn't a widget (release.rs doesn't drop its handlers): drop them with the view.
+        crate::ui::release::on_close(&self.text_view, { let b: gtk::glib::Object = self.text_view.buffer().upcast(); move || unsafe { gtk::glib::gobject_ffi::g_signal_handlers_destroy(b.as_ptr()) } });
         self.text_view.buffer().connect_changed(move |b| {
             let has = b.char_count() > 0;
             hint.set_visible(has);

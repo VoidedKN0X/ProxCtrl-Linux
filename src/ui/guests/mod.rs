@@ -324,6 +324,7 @@ impl Tab {
         // Banner: connection problem, or the list is out of date.
         while let Some(c) = self.banner.first_child() {
             self.banner.remove(&c);
+            crate::ui::release::removed(&c);
         }
         if access.error.is_some() {
             self.banner.append(&crate::ui::parts::connection_banner(&self.win));
@@ -348,6 +349,7 @@ impl Tab {
         self.built.replace(Some(key));
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
+            crate::ui::release::removed(&c);
         }
         if st.guests.is_empty() {
             let body = if access.permissions.has_anywhere("/vms", "VM.Audit") || access.loading {
@@ -435,6 +437,7 @@ impl Tab {
             move || {
                 while let Some(c) = body.first_child() {
                     body.remove(&c);
+                    crate::ui::release::removed(&c);
                 }
                 let heading = |s: &str| gtk::Label::builder().label(s).xalign(0.0).css_classes(["heading", "muted"]).margin_top(6).build();
                 let p = prefs::load();

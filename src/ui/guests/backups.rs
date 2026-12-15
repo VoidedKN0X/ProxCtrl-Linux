@@ -114,6 +114,7 @@ impl Screen {
         let can_backup = writable && session::can(&g.acl(), backups::PRIV);
         while let Some(c) = self.top.first_child() {
             self.top.remove(&c);
+            crate::ui::release::removed(&c);
         }
         if writable {
             let me = Rc::downgrade(self);
@@ -143,6 +144,7 @@ impl Screen {
         }
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
+            crate::ui::release::removed(&c);
         }
         let data = self.data.borrow();
         let err = self.error.borrow().clone();
@@ -297,6 +299,7 @@ impl Screen {
             Rc::new(move |error: Option<String>| {
                 while let Some(c) = storage_box.first_child() {
                     storage_box.remove(&c);
+                    crate::ui::release::removed(&c);
                 }
                 common::wlabel(&storage_box, t("Storage"));
                 let list = storages.borrow().clone();
@@ -391,6 +394,7 @@ impl Screen {
             Rc::new(move |list: Vec<StorageInfo>| {
                 while let Some(c) = storage_box.first_child() {
                     storage_box.remove(&c);
+                    crate::ui::release::removed(&c);
                 }
                 common::wlabel(&storage_box, t("Restore disks to"));
                 let mut opts: Vec<(Option<String>, String)> = vec![];

@@ -240,7 +240,7 @@ impl std::error::Error for Locked {}
 
 thread_local! {
     static LIST: RefCell<Option<Vec<Server>>> = const { RefCell::new(None) };
-    static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, Rc<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
+    static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, std::rc::Weak<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// Reads the stored list directly (any thread).
@@ -287,8 +287,8 @@ fn notify() {
     let list: Vec<_> = WATCHERS
         .try_with(|w| {
             let mut w = w.borrow_mut();
-            w.retain(|(r, _)| r.upgrade().is_some());
-            w.iter().map(|(_, f)| f.clone()).collect()
+            w.retain(|(r, f)| r.upgrade().is_some() && f.strong_count() > 0);
+            w.iter().filter_map(|(_, f)| f.upgrade()).collect()
         })
         .unwrap_or_default();
     for f in list {
@@ -300,7 +300,7 @@ fn notify() {
 pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn() + 'static) {
     use gtk::prelude::*;
     let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
-    WATCHERS.with(|w| w.borrow_mut().push((weak, Rc::new(f))));
+    WATCHERS.with(|w| w.borrow_mut().push((weak, crate::ui::release::tie(owner, Rc::new(f)))));
 }
 
 fn after_change(main_thread: bool) {

@@ -145,6 +145,7 @@ pub fn edit_tags(win: &Window, initial: &[String], colors: &TagColors, on: impl 
         move || {
             while let Some(c) = chips.first_child() {
                 chips.remove(&c);
+                crate::ui::release::removed(&c);
             }
             if tags.borrow().is_empty() {
                 chips.append(&caption(t("No tags yet.")));
@@ -413,6 +414,7 @@ pub fn move_disk(win: &Window, r: &GuestRef, disk: &Disk, has_snapshots: bool, o
             let list: Vec<StorageChoice> = list.into_iter().filter(|s| s.active && Some(&s.id) != from.as_ref()).collect();
             while let Some(c) = targets.first_child() {
                 targets.remove(&c);
+                crate::ui::release::removed(&c);
             }
             if list.is_empty() {
                 targets.append(&gtk::Label::builder().label(t("No other active storage on this node can hold this disk.")).wrap(true).xalign(0.0).css_classes(["caption", "error-text"]).build());
@@ -440,6 +442,7 @@ pub fn move_disk(win: &Window, r: &GuestRef, disk: &Disk, has_snapshots: bool, o
                     fmt_head.set_visible(ft);
                     while let Some(c) = fmt_box.first_child() {
                         fmt_box.remove(&c);
+                        crate::ui::release::removed(&c);
                     }
                     format.replace(None);
                     if ft {
@@ -530,6 +533,8 @@ pub fn notes(win: &Window, initial: &str, on: impl Fn(String) + 'static) {
     let init = initial.to_string();
     {
         let d = d.clone();
+        // The buffer isn't a widget (release.rs doesn't drop its handlers): drop them with the view.
+        crate::ui::release::on_close(&tv, { let b: gtk::glib::Object = tv.buffer().upcast(); move || unsafe { gtk::glib::gobject_ffi::g_signal_handlers_destroy(b.as_ptr()) } });
         tv.buffer().connect_changed(move |buf| {
             let txt = buf.text(&buf.start_iter(), &buf.end_iter(), false).to_string();
             d.set_response_enabled("ok", txt != init);

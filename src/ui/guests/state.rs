@@ -50,7 +50,7 @@ struct Inner {
 
 thread_local! {
     static INNER: RefCell<Inner> = RefCell::new(Inner::default());
-    static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, Rc<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
+    static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, std::rc::Weak<dyn Fn()>)>> = const { RefCell::new(Vec::new()) };
 }
 
 /// The list now, switching to the active server's cached copy first when the server changed.
@@ -78,14 +78,14 @@ fn sync_server() {
 pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn() + 'static) {
     use gtk::prelude::*;
     let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
-    WATCHERS.with(|w| w.borrow_mut().push((weak, Rc::new(f))));
+    WATCHERS.with(|w| w.borrow_mut().push((weak, crate::ui::release::tie(owner, Rc::new(f)))));
 }
 
 fn changed() {
     let fs: Vec<_> = WATCHERS.with(|w| {
         let mut w = w.borrow_mut();
-        w.retain(|(r, _)| r.upgrade().is_some());
-        w.iter().map(|(_, f)| f.clone()).collect()
+        w.retain(|(r, f)| r.upgrade().is_some() && f.strong_count() > 0);
+        w.iter().filter_map(|(_, f)| f.upgrade()).collect()
     });
     for f in fs {
         f();

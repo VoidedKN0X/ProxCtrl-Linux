@@ -73,6 +73,7 @@ fn refresh_now(force: bool) {
 fn clear(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
 }
 

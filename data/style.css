@@ -35,7 +35,8 @@ progressbar > trough > progress { background: var(--accent-bg-color); }
 }
 /* The tabs: 48 tall; the selected one a soft block (16) of the deeper accent tone with icon and name. */
 .ctrl-tab { min-width: 48px; min-height: 48px; padding: 0; margin: 6px 0; border-radius: 16px; background: transparent; color: var(--ctrl-muted); box-shadow: none; transition: background 200ms, color 200ms; }
-.ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 16px; }
+/* 12 (Android: 16): GTK's font sets the names a few pixels wider than Roboto; they should fit a 372 px phone whole. */
+.ctrl-tab.selected { background: var(--ctrl-tab-fill); color: var(--ctrl-tab-ink); padding: 0 12px; }
 .ctrl-tab-label { font-weight: 600; font-size: 10.5pt; }
 
 /* Sub screen top bars (ScreenTopBar): a 44 square back button with a thin edge, the title on the left

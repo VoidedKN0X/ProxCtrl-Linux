@@ -35,6 +35,7 @@ fn normalize_server(raw: &str) -> Option<String> {
 fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
     while let Some(c) = body.first_child() {
         body.remove(&c);
+        crate::ui::release::removed(&c);
     }
     let s = prefs::load();
     let intro = widgets::text(t("ProxCtrl can check your servers in the background and tell you when something needs attention. Push from Proxmox adds instant notifications for backups, updates and cluster events. Both stay between your phone, your servers and your own ntfy server."), &["muted"]);

@@ -307,6 +307,7 @@ impl Page {
         let body = &self.body;
         while let Some(c) = body.first_child() {
             body.remove(&c);
+            crate::ui::release::removed(&c);
         }
         let d = self.data.borrow();
         let acl = self.r.acl();
@@ -636,6 +637,7 @@ impl Page {
         let g = &self.graphs;
         while let Some(c) = g.first_child() {
             g.remove(&c);
+            crate::ui::release::removed(&c);
         }
         let d = self.data.borrow();
         g.append(&widgets::label(t("Graphs")).tap(|l| l.add_css_class("group-title")));
@@ -741,6 +743,11 @@ impl Page {
             item(t("Delete"), why, "user-trash-symbolic", !busy && why.is_none(), true, Box::new(move || m.delete_dialog()));
         }
         pop.set_child(Some(&b));
+        // The old menu's buttons hold this screen: it goes (release.rs).
+        if let Some(old) = self.menu.popover() {
+            self.menu.set_popover(None::<&gtk::Popover>);
+            crate::ui::release::removed(&old);
+        }
         self.menu.set_popover(Some(&pop));
     }
 

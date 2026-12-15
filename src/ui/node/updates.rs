@@ -70,6 +70,7 @@ impl Screen {
     fn render(self: &Rc<Self>) {
         while let Some(c) = self.body.first_child() {
             self.body.remove(&c);
+            crate::ui::release::removed(&c);
         }
         if let Some(k) = self.kernel.borrow().as_ref().filter(|k| k.reboot_required()) {
             let b = gtk::Box::new(gtk::Orientation::Horizontal, 12);

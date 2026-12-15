@@ -26,6 +26,7 @@ pub fn open(win: &Window) {
         Rc::new(move || {
             while let Some(c) = holder.first_child() {
                 holder.remove(&c);
+                crate::ui::release::removed(&c);
             }
             holder.append(&content(&win));
         })
@@ -379,6 +380,7 @@ pub fn open_servers(win: &Window) {
         Rc::new(move || {
             while let Some(c) = holder.first_child() {
                 holder.remove(&c);
+                crate::ui::release::removed(&c);
             }
             holder.append(&servers_content(&win));
         })

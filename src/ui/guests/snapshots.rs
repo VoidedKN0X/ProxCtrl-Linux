@@ -105,6 +105,7 @@ impl Screen {
         let can_rollback = can_write && (can_snapshot || session::can(&g.acl(), snapshots::PRIV_ROLLBACK));
         while let Some(c) = self.top.first_child() {
             self.top.remove(&c);
+            crate::ui::release::removed(&c);
         }
         if !session::read_only() && !g.template {
             let me = Rc::downgrade(self);
@@ -125,6 +126,7 @@ impl Screen {
         }
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
+            crate::ui::release::removed(&c);
         }
         let snaps = self.snaps.borrow().clone();
         let err = self.error.borrow().clone();

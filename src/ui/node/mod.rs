@@ -159,6 +159,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
 fn clear(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
 }
 
@@ -314,6 +315,11 @@ impl Tab {
             b.append(&s);
         }
         pop.set_child(Some(&b));
+        // The old menu's buttons hold this screen: it goes (release.rs).
+        if let Some(old) = self.menu.popover() {
+            self.menu.set_popover(None::<&gtk::Popover>);
+            crate::ui::release::removed(&old);
+        }
         self.menu.set_popover(Some(&pop));
     }
 

@@ -604,6 +604,7 @@ fn ask_tfa(ctx: &Rc<Ctx>, draft: Server, username: String, challenge: String, ba
 fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, existing: Option<Server>, c: Connected) {
     while let Some(ch) = result_box.first_child() {
         result_box.remove(&ch);
+        crate::ui::release::removed(&ch);
     }
     let head = gtk::Box::new(gtk::Orientation::Vertical, 6);
     head.set_margin_start(22);

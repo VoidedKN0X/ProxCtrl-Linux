@@ -81,6 +81,7 @@ fn show_summary(st: &Rc<State>, win: &Window) {
     let b = &st.summary;
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
     for c in ["running", "ok", "stale", "error", "info"] {
         b.remove_css_class(c);

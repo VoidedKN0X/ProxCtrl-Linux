@@ -156,6 +156,7 @@ impl Screen {
         let body = &self.body;
         while let Some(c) = body.first_child() {
             body.remove(&c);
+            crate::ui::release::removed(&c);
         }
         if session::access().error.is_some() {
             body.append(&crate::ui::parts::connection_banner(&self.win));
@@ -232,6 +233,7 @@ impl Screen {
         let rb = &self.result;
         while let Some(c) = rb.first_child() {
             rb.remove(&c);
+            crate::ui::release::removed(&c);
         }
         self.update_run();
         let d = self.data.borrow();

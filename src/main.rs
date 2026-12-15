@@ -80,11 +80,9 @@ fn main() -> gtk::glib::ExitCode {
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN | gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();
     app.connect_startup(|app| {
         let p = data::prefs::load();
-        // Test hook: CTRL_FONT_SCALE=1.25 scales every text like the phone's text size setting.
+        // Test hooks: PROXCTRL_TEST_FONT=1.25 (or CTRL_FONT_SCALE) scales every text like the phone's text size setting.
         #[cfg(feature = "testhooks")]
-        if let (Some(s), Some(st)) = (crate::hook!("CTRL_FONT_SCALE").ok().and_then(|v| v.parse::<f64>().ok()), gtk::Settings::default()) {
-            st.set_gtk_xft_dpi((96.0 * 1024.0 * s) as i32);
-        }
+        ui::soak::font("PROXCTRL_TEST_FONT");
         theme::init("/com/vknxworks/ProxCtrl", &p.theme, p.wallpaper_colour, p.reduce_transparency);
         let quit = gio::SimpleAction::new("quit", None);
         let a = app.clone();

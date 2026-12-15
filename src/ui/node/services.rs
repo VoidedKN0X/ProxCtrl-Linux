@@ -75,6 +75,7 @@ impl Screen {
     fn render(self: &Rc<Self>) {
         while let Some(c) = self.body.first_child() {
             self.body.remove(&c);
+            crate::ui::release::removed(&c);
         }
         let read_only = session::read_only();
         let can = session::can(&node::acl(&self.node), node::PRIV_MODIFY);

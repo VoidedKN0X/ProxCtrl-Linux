@@ -122,6 +122,7 @@ impl Wizard {
         self.step.set(s);
         while let Some(c) = self.holder.first_child() {
             self.holder.remove(&c);
+            crate::ui::release::removed(&c);
         }
         let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
         self.holder.append(&body);
@@ -242,6 +243,8 @@ pub fn text_area(parent: &gtk::Box, label: &str, value: &str, hint_text: &str, o
     frame.set_size_request(-1, 96);
     parent.append(&frame);
     hint(parent, hint_text, false);
+    // The buffer isn't a widget (release.rs doesn't drop its handlers): drop them with the view.
+    crate::ui::release::on_close(&tv, { let b: gtk::glib::Object = tv.buffer().upcast(); move || unsafe { gtk::glib::gobject_ffi::g_signal_handlers_destroy(b.as_ptr()) } });
     tv.buffer().connect_changed(move |b| on(&b.text(&b.start_iter(), &b.end_iter(), false)));
     tv
 }

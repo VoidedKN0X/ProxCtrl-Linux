@@ -111,6 +111,7 @@ impl Group {
     pub fn clear(&self) {
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
+            crate::ui::release::removed(&c);
         }
     }
     /// Hides the whole group (label, list and footer).

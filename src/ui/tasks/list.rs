@@ -176,6 +176,7 @@ fn running_card(st: &Rc<State>, task: &ProxTask, last: Option<&str>) -> gtk::Wid
 fn clear(b: &gtk::Box) {
     while let Some(c) = b.first_child() {
         b.remove(&c);
+        crate::ui::release::removed(&c);
     }
 }
 

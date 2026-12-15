@@ -455,6 +455,7 @@
 "Jump to the end": "Zum Ende springen",
 "Keep": "Behalten",
 "Keep ProxCtrl open until the upload is done.": "Lass ProxCtrl offen, bis der Upload fertig ist.",
+"Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Lässt ProxCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Prüfungen und keine Push-Benachrichtigungen, solange es geschlossen ist.",
 "Kernel": "Kernel",
 "Kernel {a0}": "Kernel {a0}",
 "Kernel {a0} is installed, but the node still runs {a1}.": "Kernel {a0} ist installiert, aber die Node läuft noch mit {a1}.",
@@ -799,6 +800,7 @@
 "Run": "Ausführen",
 "Run a command": "Befehl ausführen",
 "Run backup job now?": "Backup-Job jetzt ausführen?",
+"Run in the background": "Im Hintergrund ausführen",
 "Run in {a0}?": "In {a0} ausführen?",
 "Run now": "Jetzt ausführen",
 "Run these commands in your node's shell (as root) to send backup failures, updates, fencing, replication and system mail (ZFS and SMART) to ProxCtrl. The last command sends a test notification. The README explains each step.": "Führe diese Befehle in der Shell deiner Node aus (als root), um Backup-Fehler, Updates, Fencing, Replikation und System-Mail (ZFS und SMART) an ProxCtrl zu senden. Der letzte Befehl sendet eine Testbenachrichtigung. Das README erklärt jeden Schritt.",
@@ -1288,7 +1290,5 @@
 "{n} updates available": "{n} Updates verfügbar",
 "{n} updates available on {a1}": "{n} Updates auf {a1} verfügbar",
 "{{guestname}}, {{vmid}}, {{node}} and {{cluster}} are filled in": "{{guestname}}, {{vmid}}, {{node}} und {{cluster}} werden ausgefüllt",
-"—": "—",
-"Run in the background": "Im Hintergrund ausführen",
-"Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Lässt ProxCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Prüfungen und keine Push-Benachrichtigungen, solange es geschlossen ist."
+"—": "—"
 }

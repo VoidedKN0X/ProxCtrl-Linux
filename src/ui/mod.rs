@@ -152,3 +152,6 @@ pub fn link_target(uri: &str) -> Option<String> {
     let vmid: i64 = u.path_segments()?.next()?.parse().ok().filter(|v: &i64| *v > 0)?;
     Some(format!("guest/{vmid}"))
 }
+pub mod release;
+#[cfg(feature = "testhooks")]
+pub mod soak;

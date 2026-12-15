@@ -43,6 +43,7 @@ pub fn open(win: &Window) {
             let can_allocate = !read_only && session::can_anywhere("/vms", create::PRIV_ALLOCATE);
             while let Some(c) = hint_box.first_child() {
                 hint_box.remove(&c);
+                crate::ui::release::removed(&c);
             }
             if read_only {
                 common::hint(&hint_box, t("This server is in read-only mode, so nothing can be created."), true);
@@ -61,6 +62,7 @@ pub fn open(win: &Window) {
 
             while let Some(c) = templates_box.first_child() {
                 templates_box.remove(&c);
+                crate::ui::release::removed(&c);
             }
             let Some(list) = guests.borrow().clone() else {
                 templates_box.append(&widgets::loading());
@@ -182,6 +184,7 @@ fn clone_dialog(win: &Window, src: &Guest, is_template: bool, error_box: gtk::Bo
         move |list: Vec<StorageInfo>| {
             while let Some(c) = storage_box.first_child() {
                 storage_box.remove(&c);
+                crate::ui::release::removed(&c);
             }
             common::wlabel(&storage_box, t("Disks of the copy go to"));
             let mut opts: Vec<(Option<String>, String)> = vec![(None, t("Same as now").to_string())];
@@ -218,6 +221,7 @@ fn clone_dialog(win: &Window, src: &Guest, is_template: bool, error_box: gtk::Bo
             let r = rt::run(async move { create::clone(&pve, &src2.node, src2.kind, src2.vmid, new_id, &n, fl, st).await }).await;
             while let Some(c) = eb.first_child() {
                 eb.remove(&c);
+                crate::ui::release::removed(&c);
             }
             match r {
                 Ok(upid) => common::after_create(&w, upid),
