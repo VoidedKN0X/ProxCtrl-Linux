@@ -377,8 +377,8 @@ fn forgot_pin(win: &Window, p: &Rc<Pad>) {
         move || {
             let (win, p) = (win2.clone(), p.clone());
             rt::spawn_local(async move {
-                // Only the phone's owner may reset it: with a fingerprint enrolled, confirm with it first.
-                if fingerprint_available().await && !verify_fingerprint().await {
+                // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+                if !crate::data::guard::phone_password().await {
                     p.set_message(t("Couldn't show the screen lock prompt"), true);
                     return;
                 }
@@ -582,6 +582,7 @@ pub async fn fingers() -> Option<String> {
 }
 
 /// Whether a fingerprint reader with an enrolled finger is there.
+#[allow(dead_code)]
 pub async fn fingerprint_available() -> bool {
     fingers().await.is_some_and(|f| !f.is_empty())
 }

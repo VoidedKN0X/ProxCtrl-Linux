@@ -414,8 +414,20 @@ pub fn text(s: &str, css: &[&str]) -> gtk::Label {
 pub fn cta(label: &str, icon: Option<&str>, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = gtk::Button::builder().css_classes(["cta"]).build();
     let content = adw::ButtonContent::builder().label(label).build();
-    if let Some(i) = icon {
-        content.set_icon_name(i);
+    match icon {
+        Some(i) => content.set_icon_name(i),
+        // Without an icon AdwButtonContent still keeps room for one, and the label sat off-centre.
+        None => {
+            // The icon sits inside the content's own box.
+            let mut w = content.first_child();
+            while let Some(c) = w {
+                if c.is::<gtk::Image>() {
+                    c.set_visible(false);
+                    break;
+                }
+                w = c.first_child();
+            }
+        }
     }
     b.set_child(Some(&content));
     b.connect_clicked(on);

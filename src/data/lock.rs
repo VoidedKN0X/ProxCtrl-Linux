@@ -20,7 +20,7 @@ use hmac::Mac;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 
-use crate::data::keys;
+use crate::data::{guard, keys};
 
 pub const PIN_MIN: usize = 6;
 pub const PIN_MAX: usize = 12;
@@ -30,6 +30,8 @@ const MAX_TRIES: u32 = 5;
 const PIN_EVERY_MS: i64 = 72 * 60 * 60 * 1000;
 
 static VAULT_KEY: Mutex<Option<[u8; 32]>> = Mutex::new(None);
+/// The keyring knows of a lock (see [reconcile]): the lock is on even when lock.json is gone.
+static MARKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 #[derive(Default, Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -85,7 +87,51 @@ fn boot_id() -> String {
 
 /// A PIN is set, so the app lock is on.
 pub fn enabled() -> bool {
-    !load().pin_wrapped.is_empty()
+    !load().pin_wrapped.is_empty() || MARKED.load(std::sync::atomic::Ordering::SeqCst)
+}
+
+fn mark_of(s: &State) -> guard::Mark {
+    guard::Mark { on: true, failed: s.failed, wait_ms: s.lockout_remaining.max(0) }
+}
+
+/// Writes the keyring's copy of the lock state (that a lock is set, the wrong-PIN count and wait).
+fn save_mark(s: &State) {
+    if guard::mark_save(crate::app_id(), &mark_of(s)) {
+        MARKED.store(true, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
+/// Call once at start (on a thread: it asks the keyring): brings lock.json and the keyring's copy in line.
+/// A lock the keyring knows of stays on when lock.json was deleted (the PIN can't be checked any
+/// more then: "Forgot PIN?" is the way on), and the larger wrong-PIN count and wait win, so
+/// deleting the file doesn't reset the wait either. A lock set by a release before this is
+/// written to the keyring here. With a keyring that doesn't answer, lock.json is what counts.
+pub fn reconcile() -> bool {
+    let mut restored = false;
+    let mut s = load();
+    match guard::mark_load(crate::app_id()) {
+        Ok(Some(m)) if m.on => {
+            restored = s.pin_wrapped.is_empty();
+            MARKED.store(true, std::sync::atomic::Ordering::SeqCst);
+            let mut changed = false;
+            if m.failed > s.failed {
+                s.failed = m.failed;
+                changed = true;
+            }
+            if m.wait_ms > s.lockout_remaining.max(0) {
+                s.lockout_remaining = m.wait_ms;
+                s.lockout_base = elapsed();
+                s.lockout_boot = boot_id();
+                changed = true;
+            }
+            if changed {
+                store(&s);
+            }
+        }
+        Ok(_) if !s.pin_wrapped.is_empty() => save_mark(&s),
+        _ => {}
+    }
+    restored
 }
 
 /// Fingerprint unlock is set up.
@@ -156,6 +202,7 @@ pub fn set_up(pin: &str) -> bool {
     }
     mark_pin_used(&mut s);
     store(&s);
+    save_mark(&s);
     if let Ok(mut v) = VAULT_KEY.lock() {
         *v = Some(key);
     }
@@ -206,14 +253,20 @@ pub fn unlock_with_pin(pin: &str) -> PinResult {
             s.lockout_boot = boot_id();
             store(&s);
         }
+        save_mark(&load());
         return PinResult::Wrong;
     };
     let mut k = [0u8; 32];
     k.copy_from_slice(&key);
     let mut s = load();
+    let had_failed = s.failed > 1;
     s.failed = 0;
     mark_pin_used(&mut s);
     store(&s);
+    // The keyring's copy is written on the first unlock with this version and after wrong tries.
+    if had_failed || !MARKED.load(std::sync::atomic::Ordering::SeqCst) {
+        save_mark(&s);
+    }
     if let Ok(mut v) = VAULT_KEY.lock() {
         *v = Some(k);
     }
@@ -296,7 +349,7 @@ pub fn close() {
     clear_confirmed();
     if let Ok(mut v) = VAULT_KEY.lock() {
         if let Some(k) = v.as_mut() {
-            k.fill(0);
+            guard::wipe(k);
         }
         *v = None;
     }
@@ -308,6 +361,8 @@ pub fn disable() {
     keys::delete(keys::LOCK_BIOMETRIC);
     keys::delete(keys::LOCK_PEPPER);
     let _ = std::fs::remove_file(path());
+    guard::mark_clear(crate::app_id());
+    MARKED.store(false, std::sync::atomic::Ordering::SeqCst);
 }
 
 pub fn is_sealed(v: &str) -> bool {

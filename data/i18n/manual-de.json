@@ -93,5 +93,6 @@
 "{n} minutes ago": "vor {n} Minuten",
 "—": "—",
 "Run in the background": "Im Hintergrund ausführen",
-"Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Lässt ProxCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Prüfungen und keine Push-Benachrichtigungen, solange es geschlossen ist."
+"Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Lässt ProxCtrl nach dem Schließen weiterlaufen und startet es bei der Anmeldung. Aus: keine Prüfungen und keine Push-Benachrichtigungen, solange es geschlossen ist.",
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Unverschlüsseltes HTTP ist nur für Adressen in deinem eigenen Netzwerk oder VPN erlaubt. Verwende https:// für diesen Server."
 }

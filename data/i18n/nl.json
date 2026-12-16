@@ -1290,5 +1290,6 @@
 "{n} updates available": "{n} updates beschikbaar",
 "{n} updates available on {a1}": "{n} updates beschikbaar op {a1}",
 "{{guestname}}, {{vmid}}, {{node}} and {{cluster}} are filled in": "{{guestname}}, {{vmid}}, {{node}} en {{cluster}} worden ingevuld",
-"—": "—"
+"—": "—",
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Gewone HTTP is alleen toegestaan voor adressen op je eigen netwerk of VPN. Gebruik https:// voor deze server."
 }

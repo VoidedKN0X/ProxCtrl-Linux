@@ -1290,5 +1290,6 @@
 "{n} updates available": "{n} mises à jour disponibles",
 "{n} updates available on {a1}": "{n} mises à jour disponibles sur {a1}",
 "{{guestname}}, {{vmid}}, {{node}} and {{cluster}} are filled in": "{{guestname}}, {{vmid}}, {{node}} et {{cluster}} sont remplis automatiquement",
-"—": "—"
+"—": "—",
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Le HTTP non chiffré n'est autorisé que pour les adresses de votre propre réseau ou VPN. Utilisez https:// pour ce serveur."
 }

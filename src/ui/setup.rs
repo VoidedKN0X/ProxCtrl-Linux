@@ -460,6 +460,11 @@ fn connect_now(ctx: &Rc<Ctx>, base: String, method: AuthMethod, token_id: String
     let host = host_of(&base);
     // Nothing (not even the realm list) goes to an http:// address before it's accepted.
     if base.starts_with("http://") && ctx.st.borrow().http_ok != base {
+        // A new server over plain HTTP only on your own network or VPN (a saved one stays).
+        if crate::nethost::public_plain_http(&base) {
+            (ctx.show_error)(Some(t(crate::nethost::REFUSED).to_string()));
+            return;
+        }
         (ctx.show_error)(None);
         let (c2, b2) = (ctx.clone(), base.clone());
         let d = adw::AlertDialog::new(
