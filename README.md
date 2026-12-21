@@ -1,6 +1,6 @@
 # ProxCtrl for Linux phones
 
-[![Tests](https://github.com/VoidedKN0X/ProxCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/ProxCtrl-Linux/actions/workflows/ci.yml)
+[![Tests](https://github.com/VoidedKN0X/ProxCtrl-Linux/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/VoidedKN0X/ProxCtrl-Linux/actions/workflows/ci.yml) [![Latest release](https://img.shields.io/github/v/release/VoidedKN0X/ProxCtrl-Linux?label=release)](https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/latest) [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 
 A native GTK4/libadwaita version of [ProxCtrl](https://github.com/VoidedKN0X/ProxCtrl), the app that
 manages your [Proxmox VE](https://www.proxmox.com/en/proxmox-virtual-environment) 8 or 9 server,
@@ -12,34 +12,6 @@ screens).
 ## Screenshots
 
 <p><img src="data/screenshots/1-overview.png" width="200" alt="Your Proxmox node at a glance"> <img src="data/screenshots/2-guests.png" width="200" alt="Virtual machines and containers"> <img src="data/screenshots/3-storage.png" width="200" alt="Storage"></p>
-
-## Install on your phone (postmarketOS / Alpine, aarch64)
-
-**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
-
-```sh
-sudo apk add proxctrl
-```
-
-It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
-
-**Or by hand, from a release:**
-
-Download `ProxCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
-[latest release](https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/latest), then on the phone:
-
-```sh
-sudo apk add gtk4.0 libadwaita gnome-keyring vte3-gtk4
-tar xzf ProxCtrl-Linux-*-aarch64-alpine.tar.gz && cd ProxCtrl-Linux-*-aarch64-alpine
-sh install.sh
-```
-
-Open ProxCtrl and enter your node's address, like `192.168.1.10` (without `https://` and a port,
-ProxCtrl uses HTTPS on port 8006; for a reverse proxy enter the full address, like
-`https://pve.example.com`). Sign in with an **API token** (recommended, see below) or with a
-**password** (two-factor codes and recovery keys work too). If your node uses the self-signed
-certificate Proxmox created on install, compare the fingerprint ProxCtrl shows with the one under
-Datacenter › your node › System › Certificates (or `pvenode cert info`), then tap **Trust**.
 
 ## Features
 
@@ -122,6 +94,45 @@ Everything ProxCtrl for Android does, on a Linux phone:
   fonts only. System, Light, Dark and Pure black themes, a tablet layout, and English, Dutch, French
   and German following the phone's language. And a hidden easter egg.
 
+## Install on your phone (postmarketOS / Alpine, aarch64)
+
+**With apk (recommended).** Add the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk) to the phone once (three commands, in its README), then:
+
+```sh
+sudo apk add proxctrl
+```
+
+It installs in `/usr` with everything it needs, and updates with the rest of the system (`sudo apk upgrade`, or GNOME Software's updates).
+
+**Or by hand, from a release:**
+
+Download `ProxCtrl-Linux-<version>-aarch64-alpine.tar.gz` from the
+[latest release](https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/latest), then on the phone:
+
+```sh
+sudo apk add gtk4.0 libadwaita gnome-keyring vte3-gtk4
+tar xzf ProxCtrl-Linux-*-aarch64-alpine.tar.gz && cd ProxCtrl-Linux-*-aarch64-alpine
+sh install.sh
+```
+
+Open ProxCtrl and enter your node's address, like `192.168.1.10` (without `https://` and a port,
+ProxCtrl uses HTTPS on port 8006; for a reverse proxy enter the full address, like
+`https://pve.example.com`). Sign in with an **API token** (recommended, see below) or with a
+**password** (two-factor codes and recovery keys work too). If your node uses the self-signed
+certificate Proxmox created on install, compare the fingerprint ProxCtrl shows with the one under
+Datacenter › your node › System › Certificates (or `pvenode cert info`), then tap **Trust**.
+
+## Built by GitHub
+
+**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
+from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
+builds has no secrets and the job that publishes runs none of the app's code.
+
+**Check a download.** Compare `sha256sum ProxCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
+the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
+`gh attestation verify ProxCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/ProxCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
+(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
+
 ## Create an API token for ProxCtrl
 
 ProxCtrl works best with its own Proxmox user and a token that can only do what the app needs. On
@@ -153,6 +164,10 @@ ProxCtrl only talks to the Proxmox servers you add (and, if you turn on push, yo
 analytics, no crash reports, no third parties. Tokens and passwords stay in the phone's keyring; the
 app lock can seal them with your PIN. **Run in the background** (Settings › Notifications) decides
 whether ProxCtrl keeps running after you close it: off, nothing of ProxCtrl runs or starts at login.
+
+## Security
+
+Found a security problem? Please don't open a public issue: [report it privately](https://github.com/VoidedKN0X/ProxCtrl-Linux/security/advisories/new). [SECURITY.md](SECURITY.md) says what counts, which versions get fixes and how releases are built and protected.
 
 ## Not possible on Phosh
 
@@ -233,17 +248,6 @@ Native apps for self-hosted services and everyday tools, all with the same desig
 | VaultCtrl | Bitwarden and Vaultwarden password manager | [VaultCtrl](https://github.com/VoidedKN0X/VaultCtrl) | [VaultCtrl-Linux](https://github.com/VoidedKN0X/VaultCtrl-Linux) |
 | WakeCtrl | Keep the screen awake, per app or while charging | [WakeCtrl](https://github.com/VoidedKN0X/WakeCtrl) | – |
 | WrtCtrl | Manage your OpenWrt router | [WrtCtrl](https://github.com/VoidedKN0X/WrtCtrl) | [WrtCtrl-Linux](https://github.com/VoidedKN0X/WrtCtrl-Linux) |
-
-## Built by GitHub
-
-**Built by GitHub, not on a personal computer.** Releases are built by [GitHub Actions](.github/workflows/ci.yml)
-from the code in this repository, natively on aarch64 in Alpine edge, after the tests pass; the job that
-builds has no secrets and the job that publishes runs none of the app's code.
-
-**Check a download.** Compare `sha256sum ProxCtrl-Linux-<version>-aarch64-alpine.tar.gz` with the SHA-256 in
-the release notes, and check where it was built with the [GitHub CLI](https://cli.github.com/):
-`gh attestation verify ProxCtrl-Linux-<version>-aarch64-alpine.tar.gz -R VoidedKN0X/ProxCtrl-Linux --signer-workflow VoidedKN0X/ctrl-apk/.github/workflows/app-release.yml`
-(the release workflow is shared by all Ctrl apps and lives in the Ctrl apk repository).
 
 ## License
 
