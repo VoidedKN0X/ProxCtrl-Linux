@@ -190,6 +190,10 @@ On Android the ntfy app receives pushes; here ProxCtrl subscribes to your ntfy s
 
 Building from source and testing: [DEVELOPMENT.md](DEVELOPMENT.md).
 
+## Support the project
+
+ProxCtrl is free and open source. If it's useful to you, you can support development on [GitHub Sponsors](https://github.com/sponsors/VoidedKN0X). Bugs and ideas are welcome in the [issue tracker](https://github.com/VoidedKN0X/ProxCtrl-Linux/issues). Starring the repo helps too.
+
 ## The Ctrl series
 
 Native apps for self-hosted services and everyday tools, all with the same design. Most of them exist for Android and for Linux phones (postmarketOS / Phosh). The Android apps install from their Releases page or the [CtrlF-Droid](https://github.com/VoidedKN0X/CtrlF-Droid) F-Droid repo, the Linux apps with apk from the [Ctrl apk repository](https://github.com/VoidedKN0X/ctrl-apk).
