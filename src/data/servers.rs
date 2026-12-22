@@ -33,7 +33,7 @@ pub struct Server {
     pub id: String,
     /// What the user calls it; defaults to the cluster or node name.
     pub name: String,
-    /// Base address without a path, e.g. https://192.168.1.10:8006.
+    /// Base address without a path, e.g. https://192.168.0.10:8006.
     pub url: String,
     pub auth: AuthMethod,
     /// Token ID for Token, e.g. proxctrl@pve!phone.
@@ -439,7 +439,7 @@ mod tests {
 
     #[test]
     fn addresses() {
-        assert_eq!(normalize("192.168.1.10").as_deref(), Some("https://192.168.1.10:8006"));
+        assert_eq!(normalize("192.168.0.10").as_deref(), Some("https://192.168.0.10:8006"));
         assert_eq!(normalize("pve.lan:8443").as_deref(), Some("https://pve.lan:8443"));
         assert_eq!(normalize("https://pve.example.com/").as_deref(), Some("https://pve.example.com"));
         assert_eq!(normalize("https://pve.example.com:8006/x").as_deref(), Some("https://pve.example.com:8006"));

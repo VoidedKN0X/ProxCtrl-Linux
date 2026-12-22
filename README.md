@@ -39,6 +39,11 @@ Everything ProxCtrl for Android does, on a Linux phone:
 - **Backups** of a guest on every backup storage of its node (Proxmox Backup Server too): **Back up
   now** (storage, mode, compression, notes, protection), **Restore** with a typed guest ID, delete.
 - **Firewall rules** of a guest: add, edit, switch on or off, move up or down and delete.
+- **Datacenter and node firewall** on the Node tab: on or off (always asked first), rules, security
+  groups, IP sets and aliases. Seeing them needs `Sys.Audit`, changing them `Sys.Modify`.
+- **System log** of a node: the newest lines, follow along, filter by words, problems only (needs
+  `Sys.Syslog`).
+- **Resource pools** as a filter on Guests.
 - **Guest agent** actions for VMs: freeze and thaw the file systems, a clean shutdown through the
   agent, and running a command with its exit code and output.
 - **Cloud-init** for VMs: user, password, SSH keys, package upgrade, DNS, IP settings, and
@@ -115,7 +120,7 @@ tar xzf ProxCtrl-Linux-*-aarch64-alpine.tar.gz && cd ProxCtrl-Linux-*-aarch64-al
 sh install.sh
 ```
 
-Open ProxCtrl and enter your node's address, like `192.168.1.10` (without `https://` and a port,
+Open ProxCtrl and enter your node's address, like `192.168.0.10` (without `https://` and a port,
 ProxCtrl uses HTTPS on port 8006; for a reverse proxy enter the full address, like
 `https://pve.example.com`). Sign in with an **API token** (recommended, see below) or with a
 **password** (two-factor codes and recovery keys work too). If your node uses the self-signed

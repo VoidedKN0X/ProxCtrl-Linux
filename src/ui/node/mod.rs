@@ -4,6 +4,8 @@
 //! Wake-on-LAN. With several nodes, chips pick which one.
 
 pub mod cluster;
+pub mod firewall;
+pub mod journal;
 pub mod network;
 pub mod pci;
 pub mod services;
@@ -15,6 +17,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib;
 
+use crate::api::host_firewall::Scope;
 use crate::api::node::{self, KernelState, NodeStatus, RrdPoint, Timeframe};
 use crate::api::PveError;
 use crate::data::prefs::{self, Wol};
@@ -413,6 +416,18 @@ impl Tab {
             let (w, n2) = (self.win.clone(), n.clone());
             manage.add(&widgets::nav_row(t("Services"), Some(t("pveproxy, pvedaemon, corosync and the other Proxmox services")), Some("emblem-system-symbolic"), move || services::open(&w, &n2)));
         }
+        if session::may_see(&path, crate::api::journal::PRIV) {
+            let (w, n2) = (self.win.clone(), n.clone());
+            manage.add(&widgets::nav_row(t("System log"), Some(t("What the node and its services wrote, newest last")), Some("text-x-generic-symbolic"), move || journal::open(&w, &n2)));
+        }
+        if can_audit {
+            let (w, n2) = (self.win.clone(), n.clone());
+            manage.add(&widgets::nav_row(t("Node firewall"), Some(t("On or off, and the rules for this node itself")), Some("security-high-symbolic"), move || firewall::open(&w, firewall::Part::Of(Scope::Node(n2.clone())))));
+        }
+        if session::may_see("/", node::PRIV_AUDIT) {
+            let w = self.win.clone();
+            manage.add(&widgets::nav_row(t("Datacenter firewall"), Some(t("Rules for every node, security groups, IP sets and aliases")), Some("security-medium-symbolic"), move || firewall::open(&w, firewall::Part::Of(Scope::Datacenter))));
+        }
         if can_list_updates || can_audit {
             let reboot = st.kernel.as_ref().is_some_and(|k| k.reboot_required());
             let mut sub = vec![];
@@ -694,7 +709,7 @@ fn wol_dialog(win: &Window, initial: Option<Wol>, on_save: impl Fn(Option<Wol>) 
     let mac_hint = widgets::text(t("The node's network card, as shown by ip link on the node"), &["caption", "muted"]);
     b.append(&list);
     b.append(&mac_hint);
-    b.append(&widgets::text(t("255.255.255.255 and port 9 work on most home networks. Use your network's broadcast address (for example 192.168.1.255) if the packet doesn't arrive."), &["caption", "muted"]));
+    b.append(&widgets::text(t("255.255.255.255 and port 9 work on most home networks. Use your network's broadcast address (for example 192.168.0.255) if the packet doesn't arrive."), &["caption", "muted"]));
     d.set_extra_child(Some(&b));
     let mut responses = vec![("cancel", t("Cancel"))];
     if initial.is_some() {

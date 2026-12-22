@@ -797,15 +797,25 @@ impl Rule {
 }
 
 pub async fn firewall_options(pve: &Pve, r: &GuestRef) -> Result<FirewallOptions, PveError> {
-    let o = pve.get(&format!("{}/firewall/options", r.base())).await?;
+    Ok(parse_firewall_options(&pve.get(&format!("{}/firewall/options", r.base())).await?, false))
+}
+
+/// `on_by_default`: a node's firewall is on unless "enable" says 0; a guest's and the datacenter's are off unless it says 1.
+pub fn parse_firewall_options(o: &Value, on_by_default: bool) -> FirewallOptions {
     let shown = ["enable", "policy_in", "policy_out", "digest"];
     let mut other: Vec<(String, String)> = o.as_object().map(|m| m.keys().filter(|k| !shown.contains(&k.as_str())).filter_map(|k| Some((k.clone(), o.s(k)?))).collect()).unwrap_or_default();
     other.sort();
-    Ok(FirewallOptions { enabled: o.i("enable").unwrap_or(0) != 0, policy_in: o.s("policy_in"), policy_out: o.s("policy_out"), other })
+    FirewallOptions { enabled: o.i("enable").unwrap_or(on_by_default as i64) != 0, policy_in: o.s("policy_in"), policy_out: o.s("policy_out"), other }
 }
 
-pub async fn firewall_rules(pve: &Pve, r: &GuestRef) -> Result<Vec<Rule>, PveError> {
-    let v = pve.get(&format!("{}/firewall/rules", r.base())).await?;
+/// Where a guest's firewall rules are read and changed.
+pub fn rules_path(r: &GuestRef) -> String {
+    format!("{}/firewall/rules", r.base())
+}
+
+/// The rules at `path`: a guest's ([rules_path]), or the datacenter's, a node's or a security group's (host_firewall.rs).
+pub async fn firewall_rules(pve: &Pve, path: &str) -> Result<Vec<Rule>, PveError> {
+    let v = pve.get(path).await?;
     let mut l: Vec<Rule> = v
         .items()
         .iter()
@@ -923,28 +933,28 @@ pub fn rule_params(d: &RuleDraft, orig: Option<&Rule>) -> Form {
     f
 }
 
-pub async fn rule_create(pve: &Pve, r: &GuestRef, d: &RuleDraft) -> Result<(), PveError> {
-    pve.post(&format!("{}/firewall/rules", r.base()), rule_params(d, None)).await.map(|_| ())
+pub async fn rule_create(pve: &Pve, path: &str, d: &RuleDraft) -> Result<(), PveError> {
+    pve.post(path, rule_params(d, None)).await.map(|_| ())
 }
 
-pub async fn rule_update(pve: &Pve, r: &GuestRef, orig: &Rule, d: &RuleDraft) -> Result<(), PveError> {
-    pve.put(&format!("{}/firewall/rules/{}", r.base(), orig.pos), rule_params(d, Some(orig))).await.map(|_| ())
+pub async fn rule_update(pve: &Pve, path: &str, orig: &Rule, d: &RuleDraft) -> Result<(), PveError> {
+    pve.put(&format!("{path}/{}", orig.pos), rule_params(d, Some(orig))).await.map(|_| ())
 }
 
-pub async fn rule_enable(pve: &Pve, r: &GuestRef, rule: &Rule, on: bool) -> Result<(), PveError> {
-    pve.put(&format!("{}/firewall/rules/{}", r.base(), rule.pos), with_digest(form(&[("enable", if on { "1" } else { "0" })]), &rule.digest)).await.map(|_| ())
+pub async fn rule_enable(pve: &Pve, path: &str, rule: &Rule, on: bool) -> Result<(), PveError> {
+    pve.put(&format!("{path}/{}", rule.pos), with_digest(form(&[("enable", if on { "1" } else { "0" })]), &rule.digest)).await.map(|_| ())
 }
 
 /// Proxmox puts the rule in front of the rule at "moveto", so one place down is pos + 2.
-pub async fn rule_move(pve: &Pve, r: &GuestRef, rule: &Rule, up: bool) -> Result<(), PveError> {
+pub async fn rule_move(pve: &Pve, path: &str, rule: &Rule, up: bool) -> Result<(), PveError> {
     let to = if up { rule.pos - 1 } else { rule.pos + 2 };
-    pve.put(&format!("{}/firewall/rules/{}", r.base(), rule.pos), with_digest(form(&[("moveto", &to.to_string())]), &rule.digest)).await.map(|_| ())
+    pve.put(&format!("{path}/{}", rule.pos), with_digest(form(&[("moveto", &to.to_string())]), &rule.digest)).await.map(|_| ())
 }
 
-pub async fn rule_delete(pve: &Pve, r: &GuestRef, rule: &Rule) -> Result<(), PveError> {
+pub async fn rule_delete(pve: &Pve, path: &str, rule: &Rule) -> Result<(), PveError> {
     let d = rule.digest.clone().unwrap_or_default();
     let q: Vec<(&str, &str)> = if d.is_empty() { vec![] } else { vec![("digest", d.as_str())] };
-    pve.delete(&format!("{}/firewall/rules/{}", r.base(), rule.pos), &q).await.map(|_| ())
+    pve.delete(&format!("{path}/{}", rule.pos), &q).await.map(|_| ())
 }
 
 // ---------------------------------------------------------------- guest agent

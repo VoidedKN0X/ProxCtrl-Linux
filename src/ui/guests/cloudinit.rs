@@ -165,7 +165,7 @@ impl Screen {
         g.add(&row(t("DNS servers"), cfg.nameserver.as_deref().unwrap_or(t("Same as the host")), Some(Edit { key: "nameserver".into(), label: t("DNS servers").into(), value: cfg.nameserver.clone().unwrap_or_default(), hint: t("One or more addresses separated by spaces. Leave empty to use the host's.").into(), secret: false, multiline: false })));
         for (key, value) in &cfg.ip_configs {
             let label = f("IP settings ({a0})", &[("a0", &format!("net{}", key.trim_start_matches("ipconfig")))]);
-            g.add(&row(&label, value.as_deref().unwrap_or(not_set), Some(Edit { key: key.clone(), label: label.clone(), value: value.clone().unwrap_or_default(), hint: t("As Proxmox writes them: ip=dhcp, or ip=192.168.1.50/24,gw=192.168.1.1. For IPv6 add ip6=auto, ip6=dhcp or ip6=…/64,gw6=…. Leave empty for none.").into(), secret: false, multiline: false })));
+            g.add(&row(&label, value.as_deref().unwrap_or(not_set), Some(Edit { key: key.clone(), label: label.clone(), value: value.clone().unwrap_or_default(), hint: t("As Proxmox writes them: ip=dhcp, or ip=192.168.0.50/24,gw=192.168.0.1. For IPv6 add ip6=auto, ip6=dhcp or ip6=…/64,gw6=…. Leave empty for none.").into(), secret: false, multiline: false })));
         }
         body.append(&g.root);
         if let Some(custom) = &cfg.custom {

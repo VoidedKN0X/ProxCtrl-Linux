@@ -562,8 +562,8 @@ fn render(body: &gtk::Box, step: usize, st: &St, ww: &std::rc::Weak<Wizard>, win
                     upd1();
                 });
                 r.set_input_purpose(gtk::InputPurpose::Url);
-                r.set_tooltip_text(Some("192.168.1.50/24"));
-                common::field(body, t("Gateway (optional)"), &s.ipv4_gw, Kind::Text, Some("192.168.1.1"), create::ipv4_ok, move |v| {
+                r.set_tooltip_text(Some("192.168.0.50/24"));
+                common::field(body, t("Gateway (optional)"), &s.ipv4_gw, Kind::Text, Some("192.168.0.1"), create::ipv4_ok, move |v| {
                     st2.borrow_mut().ipv4_gw = v.trim().to_string();
                     upd2();
                 });
@@ -595,7 +595,7 @@ fn render(body: &gtk::Box, step: usize, st: &St, ww: &std::rc::Weak<Wizard>, win
                 st1.borrow_mut().dns_domain = v.trim().to_string();
                 upd1();
             });
-            common::field(body, t("DNS servers"), &s.dns_servers, Kind::Text, Some(t("Separated by spaces, like 192.168.1.1 1.1.1.1")), |_| true, move |v| {
+            common::field(body, t("DNS servers"), &s.dns_servers, Kind::Text, Some(t("Separated by spaces, like 192.168.0.1 1.1.1.1")), |_| true, move |v| {
                 st2.borrow_mut().dns_servers = v.to_string();
                 upd2();
             });

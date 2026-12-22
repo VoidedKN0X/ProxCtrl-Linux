@@ -56,9 +56,7 @@ fn describe(st: &State, task: &ProxTask) -> String {
 
 fn status_icon(task: &ProxTask) -> gtk::Widget {
     if task.is_running() {
-        let s = adw::Spinner::new();
-        s.set_size_request(20, 20);
-        return s.upcast();
+        return parts::running_icon().upcast();
     }
     let (icon, css, tip) = if task.is_ok() {
         ("object-select-symbolic", "accent-text", t("OK"))

@@ -251,7 +251,7 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
             let text = addr.text().to_string();
             let resolved = address::normalize(&text);
             if text.trim().is_empty() {
-                fields.set_footer(Some(t("192.168.1.10 or https://pve.example.com")));
+                fields.set_footer(Some(t("192.168.0.10 or https://pve.example.com")));
                 addr.remove_css_class("error");
             } else if let Some(u) = &resolved {
                 let mut s = f("Connects to {a0}", &[("a0", u)]);
@@ -262,7 +262,7 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
                 fields.set_footer(Some(&s));
                 addr.remove_css_class("error");
             } else {
-                fields.set_footer(Some(t("Enter the address of your Proxmox node, like 192.168.1.10 or https://pve.example.com")));
+                fields.set_footer(Some(t("Enter the address of your Proxmox node, like 192.168.0.10 or https://pve.example.com")));
                 addr.add_css_class("error");
             }
             let s = st.borrow();

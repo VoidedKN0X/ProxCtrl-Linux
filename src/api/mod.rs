@@ -16,6 +16,8 @@ pub mod cluster;
 pub mod backups;
 pub mod create;
 pub mod guests;
+pub mod host_firewall;
+pub mod journal;
 pub mod json;
 pub mod node;
 pub mod overview;

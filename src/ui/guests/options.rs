@@ -7,12 +7,13 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
-use crate::api::guests::{self as gapi, FirewallOptions, GuestRef, Rule, RuleDraft};
+use crate::api::guests::{self as gapi, FirewallOptions, GuestRef, Rule};
 use crate::api::PveError;
 use crate::data::session;
 use crate::i18n::{f, t};
 use crate::rt;
 use crate::ui::parts::TaskTracker;
+use crate::ui::rules::Rules;
 use crate::ui::widgets::{self, Group};
 use crate::ui::window::Window;
 
@@ -86,7 +87,7 @@ impl Screen {
                 let opts = gapi::raw_config(&pve, &r).await.map(|o| gapi::options(r.kind, &o));
                 let fw = async {
                     let o = gapi::firewall_options(&pve, &r).await?;
-                    let rules = gapi::firewall_rules(&pve, &r).await?;
+                    let rules = gapi::firewall_rules(&pve, &gapi::rules_path(&r)).await?;
                     Ok::<_, PveError>((o, rules))
                 }
                 .await;
@@ -192,12 +193,13 @@ impl Screen {
                 }
                 let enabled = fw.enabled;
                 let count = rules.len() as i64;
+                let m = self.clone();
+                let ed = Rules::new(&self.win, gapi::rules_path(&self.r), true, enabled, move |label, fut| m.change(&label, fut));
                 for rule in rules {
-                    g.add(&self.rule_row(rule, can_edit && !busy, enabled, count));
+                    g.add(&ed.row(rule, can_edit && !busy, count));
                 }
                 if can_edit {
-                    let m = self.clone();
-                    let add = widgets::button_row(t("Add rule"), None, Some("list-add-symbolic"), move || m.editor(None, enabled));
+                    let add = widgets::button_row(t("Add rule"), None, Some("list-add-symbolic"), move || ed.editor(None));
                     add.set_sensitive(!busy);
                     add.add_css_class("accent-row");
                     g.add(&add);
@@ -205,196 +207,5 @@ impl Screen {
                 body.append(&g.root);
             }
         }
-    }
-
-    fn rule_row(self: &Rc<Self>, r: &Rule, can_edit: bool, fw_on: bool, count: i64) -> adw::ActionRow {
-        let mut head = format!("{}  {}", r.kind.to_uppercase(), r.action);
-        if let Some(m) = &r.macro_ {
-            head.push_str(&format!("  {m}"));
-        }
-        if let Some(p) = &r.proto {
-            head.push_str(&format!("  {p}"));
-        }
-        if let Some(d) = &r.dport {
-            head.push_str(&format!(" :{d}"));
-        }
-        let mut details = vec![];
-        if let Some(s) = &r.source {
-            details.push(f("From {a0}", &[("a0", s)]));
-        }
-        if let Some(s) = &r.dest {
-            details.push(f("To {a0}", &[("a0", s)]));
-        }
-        if let Some(s) = &r.sport {
-            details.push(f("Source port {a0}", &[("a0", s)]));
-        }
-        if let Some(s) = &r.iface {
-            details.push(f("Interface {a0}", &[("a0", s)]));
-        }
-        if let Some(c) = &r.comment {
-            details.push(c.clone());
-        }
-        if !r.enabled {
-            details.push(t("Rule off").into());
-        }
-        let row = widgets::row(&format!("#{}  {head}", r.pos), Some(&details.join("\n")), None);
-        if !r.enabled {
-            row.add_css_class("dim-label");
-        }
-        if can_edit {
-            // The switch turns the rule on or off; tapping the row offers edit, move and delete.
-            let sw = gtk::Switch::builder().active(r.enabled).valign(gtk::Align::Center).build();
-            let (m, rule) = (self.clone(), r.clone());
-            sw.connect_state_set(move |_, on| {
-                if on != rule.enabled {
-                    let (pve_rule, r) = (rule.clone(), m.r.clone());
-                    let Some(pve) = session::pve() else { return gtk::glib::Propagation::Stop };
-                    let label = if on { f("Turn on firewall rule #{a0}", &[("a0", &rule.pos)]) } else { f("Turn off firewall rule #{a0}", &[("a0", &rule.pos)]) };
-                    m.change(&label, async move { gapi::rule_enable(&pve, &r, &pve_rule, on).await });
-                }
-                gtk::glib::Propagation::Proceed
-            });
-            row.add_suffix(&sw);
-            row.set_activatable(true);
-            let (m, rule) = (self.clone(), r.clone());
-            row.connect_activated(move |_| m.rule_actions(&rule, fw_on, count));
-        }
-        row
-    }
-
-    fn rule_actions(self: &Rc<Self>, rule: &Rule, fw_on: bool, count: i64) {
-        let mut choices: Vec<(u8, String)> = vec![];
-        // A security group reference has no fields of its own to edit here.
-        if !rule.is_group() {
-            choices.push((0, t("Edit").into()));
-        }
-        if rule.pos > 0 {
-            choices.push((1, t("Move up").into()));
-        }
-        if rule.pos < count - 1 {
-            choices.push((2, t("Move down").into()));
-        }
-        choices.push((3, t("Delete").into()));
-        let (m, rule) = (self.clone(), rule.clone());
-        widgets::choose(&self.win, &f("Rule #{a0}", &[("a0", &rule.pos)]), None, choices, None, move |c| {
-            let Some(pve) = session::pve() else { return };
-            let (r, rl) = (m.r.clone(), rule.clone());
-            match c {
-                0 => m.editor(Some(rule.clone()), fw_on),
-                1 | 2 => m.change(&f("Move firewall rule #{a0}", &[("a0", &rule.pos)]), async move { gapi::rule_move(&pve, &r, &rl, c == 1).await }),
-                _ => {
-                    let m2 = m.clone();
-                    let body = if fw_on { t("The rule is removed from this guest's firewall. The firewall is on, so this takes effect at once.") } else { t("The rule is removed from this guest's firewall.") };
-                    widgets::confirm(&m.win, &f("Delete rule #{a0}?", &[("a0", &rule.pos)]), Some(body), t("Delete"), true, move || {
-                        let (pve, r, rl) = (pve.clone(), r.clone(), rl.clone());
-                        m2.change(&f("Delete firewall rule #{a0}", &[("a0", &rl.pos)]), async move { gapi::rule_delete(&pve, &r, &rl).await });
-                    });
-                }
-            }
-        });
-    }
-
-    /// Adds a rule (`orig` None) or edits one. Proxmox checks the values and its answer is shown if it refuses.
-    fn editor(self: &Rc<Self>, orig: Option<Rule>, fw_on: bool) {
-        let draft = Rc::new(RefCell::new(orig.as_ref().map(RuleDraft::from).unwrap_or_default()));
-        let b = gtk::Box::new(gtk::Orientation::Vertical, 8);
-        let heading = |s: &str| gtk::Label::builder().label(s).xalign(0.0).css_classes(["heading"]).build();
-        b.append(&heading(t("Direction")));
-        {
-            let d = draft.clone();
-            let cur = d.borrow().kind.clone();
-            b.append(&super::chip_flow(vec![("in".into(), t("In").into(), cur == "in"), ("out".into(), t("Out").into(), cur == "out")], move |k| d.borrow_mut().kind = k));
-        }
-        b.append(&heading(t("Action")));
-        {
-            let d = draft.clone();
-            let cur = d.borrow().action.clone();
-            b.append(&super::chip_flow(["ACCEPT", "DROP", "REJECT"].iter().map(|a| (a.to_string(), a.to_string(), cur == *a)).collect(), move |k| d.borrow_mut().action = k));
-        }
-        let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
-        let entry = |title: &str, value: &str| {
-            let e = adw::EntryRow::builder().title(title).text(value).build();
-            e.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
-            e
-        };
-        let dr = draft.borrow().clone();
-        let mac = entry(t("Macro (optional)"), &dr.macro_);
-        let proto = entry(t("Protocol (optional)"), &dr.proto);
-        let dport = entry(t("Destination port"), &dr.dport);
-        let sport = entry(t("Source port"), &dr.sport);
-        let source = entry(t("Source (optional)"), &dr.source);
-        let dest = entry(t("Destination (optional)"), &dr.dest);
-        let iface = entry(t("Interface (optional)"), &dr.iface);
-        let comment = adw::EntryRow::builder().title(t("Comment")).text(&dr.comment).build();
-        let on = adw::SwitchRow::builder().title(t("Rule is on")).active(dr.enabled).build();
-        for w in [&mac, &proto, &dport, &sport, &source, &dest, &iface, &comment] {
-            list.append(w);
-        }
-        list.append(&on);
-        b.append(&list);
-        let hint = gtk::Label::builder().wrap(true).xalign(0.0).css_classes(["caption", "muted"]).build();
-        b.append(&hint);
-        b.append(&gtk::Label::builder().label(if fw_on { t("The firewall is on for this guest: the rule applies as soon as you save. A new rule goes to the top of the list.") } else { t("The firewall is off for this guest, so the rule only applies once it's turned on. A new rule goes to the top of the list.") }).wrap(true).xalign(0.0).css_classes(["caption", "muted"]).build());
-        // A macro brings its own protocol and ports; ports need a protocol.
-        let update = {
-            let (mac, proto, dport, sport, hint) = (mac.clone(), proto.clone(), dport.clone(), sport.clone(), hint.clone());
-            move || {
-                let uses_macro = !mac.text().trim().is_empty();
-                proto.set_visible(!uses_macro);
-                let ports = !uses_macro && !proto.text().trim().is_empty();
-                dport.set_visible(ports);
-                sport.set_visible(ports);
-                hint.set_label(&[
-                    t("A Proxmox macro such as SSH, HTTP, HTTPS, DNS or Ping. It sets protocol and port itself."),
-                    if uses_macro { "" } else { t("tcp, udp, icmp… Needed before you can give ports.") },
-                    if ports { t("One port, a range like 8000:8100, or a list like 80,443") } else { "" },
-                    t("An address, a network like 192.168.1.0/24, a list, or an IP set or alias"),
-                    t("A network device of this guest, like net0"),
-                ]
-                .iter()
-                .filter(|s| !s.is_empty())
-                .cloned()
-                .collect::<Vec<_>>()
-                .join("\n"));
-            }
-        };
-        let update = Rc::new(update);
-        update();
-        for e in [&mac, &proto] {
-            let u = update.clone();
-            e.connect_changed(move |_| u());
-        }
-        let title = match &orig {
-            None => t("Add rule").to_string(),
-            Some(o) => f("Edit rule #{a0}", &[("a0", &o.pos)]),
-        };
-        let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(460).child(&b).build();
-        let d = super::dialogs::form_dialog(&title, None, &sc, t("Save"), false, true);
-        let m = self.clone();
-        d.connect_response(Some("ok"), move |_, _| {
-            let text = |e: &adw::EntryRow| e.text().trim().to_string();
-            {
-                let mut dd = draft.borrow_mut();
-                dd.macro_ = text(&mac);
-                dd.proto = text(&proto);
-                dd.dport = text(&dport);
-                dd.sport = text(&sport);
-                dd.source = text(&source);
-                dd.dest = text(&dest);
-                dd.iface = text(&iface);
-                dd.comment = comment.text().to_string();
-                dd.enabled = on.is_active();
-            }
-            let Some(pve) = session::pve() else { return };
-            let (r, dd, o) = (m.r.clone(), draft.borrow().clone(), orig.clone());
-            match o {
-                None => m.change(t("Add firewall rule"), async move { gapi::rule_create(&pve, &r, &dd).await }),
-                Some(o) => {
-                    let label = f("Change firewall rule #{a0}", &[("a0", &o.pos)]);
-                    m.change(&label, async move { gapi::rule_update(&pve, &r, &o, &dd).await })
-                }
-            }
-        });
-        d.present(Some(self.win.widget()));
     }
 }

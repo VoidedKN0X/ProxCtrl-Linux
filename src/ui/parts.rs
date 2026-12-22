@@ -393,6 +393,111 @@ where
     });
 }
 
+/// Waits until `owner` shows in the active window again (at once when it does); false when it is gone.
+/// No timer meanwhile: a page that follows something on the server rests while nobody looks.
+pub async fn until_seen(owner: &glib::WeakRef<gtk::Widget>) -> bool {
+    loop {
+        let Some(w) = owner.upgrade() else { return false };
+        let win = w.root().and_downcast::<gtk::Window>();
+        if w.is_mapped() && win.as_ref().is_some_and(|win| win.is_active()) {
+            return true;
+        }
+        let (tx, rx) = async_channel::bounded::<()>(1);
+        let tx2 = tx.clone();
+        let id = w.connect_map(move |_| {
+            let _ = tx2.try_send(());
+        });
+        if let Some(win) = win {
+            wake_when_active(&win, tx);
+        }
+        drop(w);
+        // (The widget holds a sender: when it goes, and no window waits, this ends with an error.)
+        let gone = rx.recv().await.is_err();
+        if let Some(w) = owner.upgrade() {
+            w.disconnect(id);
+        }
+        if gone && owner.upgrade().is_none() {
+            return false;
+        }
+    }
+}
+
+/// Marks a task that runs. It stands still: a turning circle draws the window at every frame of the
+/// screen for as long as the task takes (measured on the phone: half a processor core).
+pub fn running_icon() -> gtk::Image {
+    let i = gtk::Image::builder().icon_name("content-loading-symbolic").pixel_size(20).css_classes(["accent-text"]).build();
+    i.update_property(&[gtk::accessible::Property::Label(t("Running"))]);
+    i
+}
+
+/// A text that grows at its end and is followed there, unless the reader scrolled up to read. "At the
+/// end" is noted when the reader moves the text, not when it is laid out: the view measures its lines
+/// bit by bit, and each time its height changes the text stays at its end.
+pub struct Follow {
+    scroller: gtk::ScrolledWindow,
+    stick: Cell<bool>,
+    /// The height changed a moment ago: the text still has to be put at its end.
+    settling: Cell<bool>,
+}
+
+impl Follow {
+    /// `at_end`: start at the end of the text.
+    pub fn new(scroller: &gtk::ScrolledWindow, at_end: bool) -> Rc<Self> {
+        let me = Rc::new(Self { scroller: scroller.clone(), stick: Cell::new(false), settling: Cell::new(false) });
+        me.set_stick(at_end);
+        let adj = scroller.vadjustment();
+        // (The scroller owns the adjustment, which must not own the scroller back.)
+        let m = Rc::downgrade(&me);
+        adj.connect_value_changed(move |a| {
+            if let Some(m) = m.upgrade().filter(|m| !m.settling.get()) {
+                m.set_stick(at_the_end(a));
+            }
+        });
+        let m = Rc::downgrade(&me);
+        adj.connect_changed(move |_| {
+            if let Some(m) = m.upgrade() {
+                m.settle();
+            }
+        });
+        me
+    }
+
+    /// No scrollbar while following: GTK shows its thin one at every scroll and draws the window at
+    /// each frame of the screen for the 3 s until it has faded, so for a log that keeps growing always
+    /// (measured on the phone: 219 against 28 CPU ticks in 18 s). It is there again as soon as the reader scrolls.
+    fn set_stick(&self, on: bool) {
+        if self.stick.replace(on) != on {
+            self.scroller.set_vscrollbar_policy(if on { gtk::PolicyType::External } else { gtk::PolicyType::Automatic });
+        }
+    }
+
+    /// To the end, and following from there.
+    pub fn to_end(self: &Rc<Self>) {
+        self.set_stick(true);
+        self.settle();
+    }
+
+    /// The text changed: at its end again, unless the reader is somewhere else in it.
+    pub fn settle(self: &Rc<Self>) {
+        if self.settling.replace(true) {
+            return;
+        }
+        let me = Rc::downgrade(self);
+        glib::idle_add_local_once(move || {
+            let Some(me) = me.upgrade() else { return };
+            if me.stick.get() {
+                let a = me.scroller.vadjustment();
+                a.set_value(a.upper() - a.page_size());
+            }
+            me.settling.set(false);
+        });
+    }
+}
+
+fn at_the_end(a: &gtk::Adjustment) -> bool {
+    a.value() + a.page_size() >= a.upper() - 40.0
+}
+
 thread_local! {
     static WAITERS: std::cell::RefCell<Vec<async_channel::Sender<()>>> = const { std::cell::RefCell::new(Vec::new()) };
     static HOOKED: Cell<bool> = const { Cell::new(false) };

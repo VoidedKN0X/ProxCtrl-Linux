@@ -35,12 +35,14 @@ struct State {
     guest_name: RefCell<Option<String>>,
     error: RefCell<Option<PveError>>,
     // widgets
-    page: adw::NavigationPage,
+    /// Weak: the live loop holds this state, and must end when the page has gone.
+    page: gtk::glib::WeakRef<adw::NavigationPage>,
     summary: gtk::Box,
     error_label: gtk::Label,
     empty_label: gtk::Label,
     view: gtk::TextView,
-    scroller: gtk::ScrolledWindow,
+    /// A log that is being written stays at its newest line; a finished one starts at the top.
+    end: Rc<parts::Follow>,
     truncated_label: gtk::Label,
     copy: gtk::Button,
 }
@@ -98,10 +100,14 @@ fn show_summary(st: &Rc<State>, win: &Window) {
         _ => "error",
     });
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 12);
-    if running != Some(false) {
-        let s = adw::Spinner::new();
-        s.set_size_request(20, 20);
-        top.append(&s);
+    match running {
+        None => {
+            let s = adw::Spinner::new();
+            s.set_size_request(20, 20);
+            top.append(&s);
+        }
+        Some(true) => top.append(&parts::running_icon()),
+        Some(false) => {}
     }
     let state = match running {
         None => t("Loading…").to_string(),
@@ -147,20 +153,9 @@ fn show_summary(st: &Rc<State>, win: &Window) {
         }
     }
     b.append(&grid);
-    st.page.set_title(&title(st));
-}
-
-fn at_end(sc: &gtk::ScrolledWindow) -> bool {
-    let a = sc.vadjustment();
-    a.value() + a.page_size() >= a.upper() - 40.0
-}
-
-fn scroll_to_end(sc: &gtk::ScrolledWindow) {
-    let sc = sc.clone();
-    gtk::glib::idle_add_local_once(move || {
-        let a = sc.vadjustment();
-        a.set_value(a.upper() - a.page_size());
-    });
+    if let Some(p) = st.page.upgrade() {
+        p.set_title(&title(st));
+    }
 }
 
 fn append_lines(st: &State, lines: &[(i64, String)]) {
@@ -189,7 +184,6 @@ async fn refresh(st: Rc<State>, win: Window) -> bool {
     let Some(pve) = session::pve() else { return false };
     let upid = st.upid.clone();
     let was_running = st.running.get();
-    let follow_before = at_end(&st.scroller);
     let after = st.last_n.get();
     let have = st.lines.get();
     let need_entry = st.entry.borrow().as_ref().is_none_or(|e| e.end == 0) || was_running == Some(true);
@@ -236,9 +230,7 @@ async fn refresh(st: Rc<State>, win: Window) -> bool {
             new_lines.truncate(room);
             if !new_lines.is_empty() {
                 append_lines(&st, &new_lines);
-                if state.running && follow_before {
-                    scroll_to_end(&st.scroller);
-                }
+                if was_running.is_none() && state.running { st.end.to_end() } else { st.end.settle() }
             }
             st.truncated.set(st.lines.get() >= MAX_LINES);
             st.truncated_label.set_visible(st.truncated.get());
@@ -284,25 +276,28 @@ pub fn open(win: &Window, upid: &str) {
     let empty_label = widgets::text(t("Loading…"), &["muted"]);
     empty_label.set_margin_start(22);
     body.append(&empty_label);
-    let view = gtk::TextView::builder().editable(false).cursor_visible(false).monospace(true).wrap_mode(gtk::WrapMode::WordChar).css_classes(["task-log"]).left_margin(18).right_margin(18).build();
+    let view = gtk::TextView::builder().editable(false).cursor_visible(false).monospace(true).wrap_mode(gtk::WrapMode::WordChar).css_classes(["task-log"]).left_margin(18).right_margin(18).bottom_margin(72).build();
     let buf = view.buffer();
     let dark = adw::StyleManager::default().is_dark();
     buf.create_tag(Some("log-error"), &[("foreground", &if dark { "#FB7185" } else { "#D12B4A" })]);
     buf.create_tag(Some("log-warn"), &[("foreground", &if dark { "#F2C94C" } else { "#A86F00" })]);
-    body.append(&view);
+    // The text scrolls itself, under the summary: only the lines on screen are laid out and drawn,
+    // which a log that grows every second needs.
+    let scroller = gtk::ScrolledWindow::builder().vexpand(true).child(&view).build();
+    let end = parts::Follow::new(&scroller, false);
+    body.append(&scroller);
     let truncated_label = widgets::text(&f("Only the first {a0} lines are shown. The full log is on the server.", &[("a0", &MAX_LINES)]), &["caption", "muted"]);
     truncated_label.set_margin_start(18);
     truncated_label.set_margin_top(12);
     truncated_label.set_visible(false);
     body.append(&truncated_label);
-    body.set_margin_bottom(72);
-    let scroller = gtk::ScrolledWindow::builder().vexpand(true).child(&body).build();
+    truncated_label.set_margin_bottom(12);
     let overlay = gtk::Overlay::new();
-    overlay.set_child(Some(&scroller));
+    overlay.set_child(Some(&body));
     let jump = gtk::Button::builder().icon_name("go-bottom-symbolic").tooltip_text(t("Jump to the end")).css_classes(["circular", "suggested-action"]).halign(gtk::Align::End).valign(gtk::Align::End).margin_end(16).margin_bottom(16).visible(false).build();
     {
-        let sc = scroller.clone();
-        jump.connect_clicked(move |_| scroll_to_end(&sc));
+        let e = end.clone();
+        jump.connect_clicked(move |_| e.to_end());
     }
     overlay.add_overlay(&jump);
     let (page, header) = widgets::page(t("Tasks"), &overlay);
@@ -326,12 +321,12 @@ pub fn open(win: &Window, upid: &str) {
         truncated: Cell::new(false),
         guest_name: RefCell::new(None),
         error: RefCell::new(None),
-        page: page.clone(),
+        page: page.downgrade(),
         summary,
         error_label,
         empty_label: empty_label.clone(),
         view,
-        scroller: scroller.clone(),
+        end: end.clone(),
         truncated_label,
         copy: copy.clone(),
     });
@@ -343,21 +338,27 @@ pub fn open(win: &Window, upid: &str) {
         });
     }
     {
-        let (j, st2) = (jump.clone(), st.clone());
-        let sc = scroller.clone();
-        scroller.vadjustment().connect_value_changed(move |_| j.set_visible(st2.lines.get() > 0 && !at_end(&sc)));
-        let (j, st2, sc) = (jump.clone(), st.clone(), scroller.clone());
-        scroller.vadjustment().connect_upper_notify(move |_| j.set_visible(st2.lines.get() > 0 && !at_end(&sc)));
+        let a = scroller.vadjustment();
+        for upper in [false, true] {
+            let (j, st2, a2) = (jump.clone(), st.clone(), a.clone());
+            let show = move || j.set_visible(st2.lines.get() > 0 && a2.value() + a2.page_size() < a2.upper() - 40.0);
+            if upper { a.connect_upper_notify(move |_| show()) } else { a.connect_value_changed(move |_| show()) };
+        }
     }
     show_summary(&st, win);
     // Live while running; a finished task is read once more for its end, then left alone.
     {
-        let (st, w, weak) = (st.clone(), win.clone(), page.downgrade());
+        let (st, w, weak) = (st.clone(), win.clone(), page.clone().upcast::<gtk::Widget>().downgrade());
         let empty = empty_label.clone();
         rt::spawn_local(async move {
             let mut failures = 0u32;
             loop {
-                if weak.upgrade().is_none() {
+                // Not while another page or app is in front: it goes on when this one shows again.
+                if failures > 0 || st.running.get().is_some() {
+                    if !parts::until_seen(&weak).await {
+                        return;
+                    }
+                } else if weak.upgrade().is_none() {
                     return;
                 }
                 let ok = refresh(st.clone(), w.clone()).await;

@@ -54,18 +54,20 @@ struct Filter {
     status: StatusFilter,
     tags: BTreeSet<String>,
     node: Option<String>,
+    /// Only the guests of this resource pool.
+    pool: Option<String>,
     query: String,
 }
 
 impl Default for Filter {
     fn default() -> Self {
-        Self { kind: TypeFilter::All, status: StatusFilter::All, tags: BTreeSet::new(), node: None, query: String::new() }
+        Self { kind: TypeFilter::All, status: StatusFilter::All, tags: BTreeSet::new(), node: None, pool: None, query: String::new() }
     }
 }
 
 impl Filter {
     fn is_active(&self) -> bool {
-        self.kind != TypeFilter::All || self.status != StatusFilter::All || !self.tags.is_empty() || self.node.is_some()
+        self.kind != TypeFilter::All || self.status != StatusFilter::All || !self.tags.is_empty() || self.node.is_some() || self.pool.is_some()
     }
     fn matches(&self, g: &Guest) -> bool {
         let type_ok = match self.kind {
@@ -81,9 +83,10 @@ impl Filter {
         };
         let tags_ok = self.tags.is_empty() || g.tags.iter().any(|t| self.tags.contains(t));
         let node_ok = self.node.as_ref().is_none_or(|n| &g.node == n);
+        let pool_ok = self.pool.as_ref().is_none_or(|p| &g.pool == p);
         let q = self.query.trim().to_lowercase();
-        let query_ok = q.is_empty() || g.name.to_lowercase().contains(&q) || g.vmid.to_string().starts_with(&q) || g.tags.iter().any(|t| t.to_lowercase().contains(&q));
-        type_ok && status_ok && tags_ok && node_ok && query_ok
+        let query_ok = q.is_empty() || g.name.to_lowercase().contains(&q) || g.vmid.to_string().starts_with(&q) || g.tags.iter().any(|t| t.to_lowercase().contains(&q)) || g.pool.to_lowercase().contains(&q);
+        type_ok && status_ok && tags_ok && node_ok && pool_ok && query_ok
     }
 }
 
@@ -524,6 +527,22 @@ impl Tab {
                         let (me, redo) = (me.clone(), redo.clone());
                         move |k: String| {
                             me.filter.borrow_mut().node = (!k.is_empty()).then_some(k);
+                            me.render();
+                            redo();
+                        }
+                    }));
+                }
+                // Only on servers that group their guests in pools.
+                let mut pools: Vec<String> = st.guests.iter().map(|g| g.pool.clone()).filter(|p| !p.trim().is_empty()).collect::<BTreeSet<_>>().into_iter().collect();
+                pools.sort_by_key(|p| p.to_lowercase());
+                if !pools.is_empty() {
+                    body.append(&heading(t("Pool")));
+                    let mut items = vec![(String::new(), t("All").to_string(), filter.pool.is_none())];
+                    items.extend(pools.iter().map(|p| (p.clone(), p.clone(), filter.pool.as_deref() == Some(p.as_str()))));
+                    body.append(&chip_flow(items, {
+                        let (me, redo) = (me.clone(), redo.clone());
+                        move |k: String| {
+                            me.filter.borrow_mut().pool = (!k.is_empty()).then_some(k);
                             me.render();
                             redo();
                         }
