@@ -188,7 +188,9 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     content.add_named(&sc, Some("list"));
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&content));
-    let fab = gtk::Button::builder().icon_name("list-add-symbolic").tooltip_text(t("Create")).css_classes(["fab"]).halign(gtk::Align::End).valign(gtk::Align::End).margin_end(18).margin_bottom(widgets::BOTTOM_CLEARANCE + 12).build();
+    let fab = gtk::Button::builder().icon_name("list-add-symbolic").tooltip_text(t("Create")).css_classes(["fab"]).halign(gtk::Align::End).valign(gtk::Align::End).margin_end(20).margin_bottom(widgets::BOTTOM_CLEARANCE).build();
+    fab.connect_map(|_| crate::ui::window::fab_shown(true));
+    fab.connect_unmap(|_| crate::ui::window::fab_shown(false));
     overlay.add_overlay(&fab);
     root.append(&overlay);
 

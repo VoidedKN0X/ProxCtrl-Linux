@@ -92,9 +92,26 @@ impl Window {
     pub fn pop(&self) {
         self.0.nav.pop();
     }
+    /// Messages sit above the floating tab bar while the tabs show, not on it.
+    fn lift_toasts(&self) {
+        let home = self.0.nav.visible_page().and_then(|p| p.tag()).is_some_and(|t| t == "home");
+        // On Guests the Create button floats above the bar: the message goes above that too.
+        let fab = home && FAB_SHOWN.with(|f| f.get());
+        for (class, on) in [("above-bar", home && !fab), ("above-fab", fab)] {
+            if on {
+                self.0.toasts.add_css_class(class);
+            } else {
+                self.0.toasts.remove_css_class(class);
+            }
+        }
+    }
     pub fn toast(&self, t: &str) {
-        let toast = adw::Toast::new(&gtk::glib::markup_escape_text(t));
+        // A long text wraps instead of being cut off at the edge of the message.
+        let toast = adw::Toast::new("");
+        let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(34).justify(gtk::Justification::Center).build();
+        toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
+        self.lift_toasts();
         self.0.toasts.add_toast(toast);
     }
     pub fn set_tabs(&self, s: Option<adw::ViewStack>) {
@@ -169,4 +186,14 @@ impl Window {
             self.0.nav.replace(&[crate::ui::home::page(self)]);
         }
     }
+}
+
+thread_local! {
+    /// The floating Create button is on screen.
+    static FAB_SHOWN: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The floating Create button came on screen or left it (messages keep clear of it).
+pub fn fab_shown(on: bool) {
+    FAB_SHOWN.with(|f| f.set(on));
 }

@@ -87,6 +87,7 @@ fn open_now(win: &Window, target: &str) {
         "overview" | "guests" | "storage" | "tasks" | "node" if parts.len() == 1 => win.select_tab(parts[0]),
         "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),
         "you" => you::open(win),
+        "toast" => win.toast("A message that is long enough to wrap over two lines"),
         "settings" => settings::open(win),
         "servers" => settings::open_servers(win),
         "notifications" => notifications::open(win),
