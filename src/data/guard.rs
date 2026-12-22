@@ -14,6 +14,7 @@
 //! - [phone_password]: asks for the phone's own password (polkit) before "Forgot PIN?" may
 //!   remove a lock.
 //! - [private_host], [plain_http_ok]: plain HTTP only to the user's own network.
+//! - [keyring]: the one way to the keyring; an app's own keys module calls it as well.
 //!
 //! Needs only what every Ctrl app already has: gtk (gio, glib), oo7, tokio, serde and serde_json.
 
@@ -112,53 +113,62 @@ fn attrs(app_id: &str, kind: &str) -> HashMap<&'static str, String> {
     HashMap::from([("application", app_id.to_string()), ("kind", kind.to_string())])
 }
 
+/// One keyring request. Every keyring call of an app goes through [keyring] with one of these, so
+/// the keyring client is compiled into the app once (the app's own keys module calls it too).
+pub enum Secret {
+    Get,
+    Put { label: String, value: Vec<u8> },
+    /// Like Put, but never in the place of an item that is there already (should one exist after
+    /// all, it stays; read again after this and only use the value if it reads back the same).
+    PutNew { label: String, value: Vec<u8> },
+    Delete,
+}
+
+/// The keyring item (application=`app_id`, kind=`kind`) read, written or deleted.
+/// Get: Ok(Some(bytes)), or Ok(None) when the keyring answered and has no such item. Put and
+/// Delete: Ok(None) when done. Err: the keyring didn't answer or refused.
+pub async fn keyring(app_id: &str, kind: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
+    let a = attrs(app_id, kind);
+    let kr = oo7::Keyring::new().await.map_err(|_| ())?;
+    kr.unlock().await.ok();
+    match what {
+        Secret::Get => match kr.search_items(&a).await.map_err(|_| ())?.first() {
+            Some(i) => Ok(Some(i.secret().await.map_err(|_| ())?.to_vec())),
+            None => Ok(None),
+        },
+        Secret::Put { label, value } => kr.create_item(&label, &a, value, true).await.map(|_| None).map_err(|_| ()),
+        Secret::PutNew { label, value } => kr.create_item(&label, &a, value, false).await.map(|_| None).map_err(|_| ()),
+        Secret::Delete => kr.delete(&a).await.map(|_| None).map_err(|_| ()),
+    }
+}
+
 /// Runs a keyring call on a thread and a small runtime of its own, so it works from any thread
-/// (also the main one) and can't wait for ever. None: no answer in time.
-fn block<T: Send + 'static>(f: impl std::future::Future<Output = T> + Send + 'static) -> Option<T> {
+/// (also the main one) and can't wait for ever. Err: no answer in time.
+fn block(app_id: &str, kind: &str, what: Secret) -> Result<Option<Vec<u8>>, ()> {
     let (tx, rx) = std::sync::mpsc::channel();
+    let (app_id, kind) = (app_id.to_string(), kind.to_string());
     std::thread::Builder::new()
         .name("ctrl-guard".into())
         .spawn(move || {
             if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
-                let _ = tx.send(rt.block_on(f));
+                let _ = tx.send(rt.block_on(keyring(&app_id, &kind, what)));
             }
         })
-        .ok()?;
-    rx.recv_timeout(KEYRING_WAIT).ok()
+        .map_err(|_| ())?;
+    rx.recv_timeout(KEYRING_WAIT).map_err(|_| ())?
 }
 
 /// Ok(None): the keyring answered and has no such item. Err: it didn't answer.
 fn kr_get(app_id: &str, kind: &str) -> Result<Option<Vec<u8>>, ()> {
-    let a = attrs(app_id, kind);
-    block(async move {
-        let kr = oo7::Keyring::new().await.map_err(|_| ())?;
-        kr.unlock().await.ok();
-        let items = kr.search_items(&a).await.map_err(|_| ())?;
-        match items.first() {
-            Some(i) => Ok(Some(i.secret().await.map_err(|_| ())?.to_vec())),
-            None => Ok(None),
-        }
-    })
-    .unwrap_or(Err(()))
+    block(app_id, kind, Secret::Get)
 }
 
 fn kr_put(app_id: &str, kind: &str, label: &str, value: Vec<u8>) -> bool {
-    let (a, label) = (attrs(app_id, kind), label.to_string());
-    block(async move {
-        let Ok(kr) = oo7::Keyring::new().await else { return false };
-        kr.unlock().await.ok();
-        kr.create_item(&label, &a, value, true).await.is_ok()
-    })
-    .unwrap_or(false)
+    block(app_id, kind, Secret::Put { label: label.to_string(), value }).is_ok()
 }
 
 fn kr_delete(app_id: &str, kind: &str) {
-    let a = attrs(app_id, kind);
-    let _ = block(async move {
-        if let Ok(kr) = oo7::Keyring::new().await {
-            let _ = kr.delete(&a).await;
-        }
-    });
+    let _ = block(app_id, kind, Secret::Delete);
 }
 
 /// What the keyring remembers about an app's lock, next to what the app keeps in its own files.

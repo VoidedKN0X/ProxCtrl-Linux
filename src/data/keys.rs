@@ -5,6 +5,7 @@
 //! (DataKeyStore.kt), and the app lock's pepper and fingerprint keys (LockVault.kt).
 //! Each is 32 random bytes, made the first time and never replaced.
 
+use super::guard::Secret;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -19,17 +20,14 @@ pub const DATA: &str = "data-key";
 pub const LOCK_PEPPER: &str = "lock-pepper";
 pub const LOCK_BIOMETRIC: &str = "lock-biometric";
 
-fn attrs(kind: &str) -> HashMap<&str, &str> {
-    HashMap::from([("application", crate::app_id()), ("kind", kind)])
-}
-
 fn label(kind: &str) -> String {
     format!("ProxCtrl {kind}")
 }
 
-async fn keyring() -> Option<oo7::Keyring> {
-    let kr = crate::data::keyring().await.ok()?;
-    Some(kr)
+/// The keyring item of this app with that kind, through the series' one keyring function. None: the
+/// keyring didn't answer within 15 seconds (a prompt nobody sees, a stuck service) or refused.
+async fn keyring(kind: &str, what: Secret) -> Option<Option<Vec<u8>>> {
+    tokio::time::timeout(std::time::Duration::from_secs(15), super::guard::keyring(crate::app_id(), kind, what)).await.ok()?.ok()
 }
 
 /// Runs `fut` to completion from any thread (the GTK main thread or a Tokio worker).
@@ -52,17 +50,14 @@ pub fn get(kind: &'static str, create: bool) -> Option<[u8; 32]> {
         return Some(k);
     }
     let key = block(async move {
-        let kr = keyring().await?;
-        if let Ok(items) = kr.search_items(&attrs(kind)).await {
-            if let Some(item) = items.first() {
-                if let Ok(s) = item.secret().await {
-                    let b = base64::engine::general_purpose::STANDARD.decode(s.as_bytes()).ok()?;
-                    if b.len() == 32 {
-                        let mut k = [0u8; 32];
-                        k.copy_from_slice(&b);
-                        return Some(k);
-                    }
-                }
+        // A keyring that didn't answer is never taken for "no key yet": making a new key then would
+        // replace the one everything on disk is sealed with.
+        if let Some(s) = keyring(kind, Secret::Get).await? {
+            let b = base64::engine::general_purpose::STANDARD.decode(&s).ok()?;
+            if b.len() == 32 {
+                let mut k = [0u8; 32];
+                k.copy_from_slice(&b);
+                return Some(k);
             }
         }
         if !create {
@@ -71,7 +66,7 @@ pub fn get(kind: &'static str, create: bool) -> Option<[u8; 32]> {
         let mut k = [0u8; 32];
         rand::thread_rng().fill_bytes(&mut k);
         let v = base64::engine::general_purpose::STANDARD.encode(k);
-        kr.create_item(&label(kind), &attrs(kind), v.into_bytes(), true).await.ok()?;
+        keyring(kind, Secret::Put { label: label(kind), value: v.into_bytes() }).await?;
         Some(k)
     })?;
     if let Ok(mut c) = CACHE.lock() {
@@ -88,9 +83,7 @@ pub fn delete(kind: &'static str) {
         }
     }
     block(async move {
-        if let Some(kr) = keyring().await {
-            let _ = kr.delete(&attrs(kind)).await;
-        }
+        keyring(kind, Secret::Delete).await;
     });
 }
 
