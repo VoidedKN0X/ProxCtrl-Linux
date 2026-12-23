@@ -17,7 +17,7 @@
 "Enter the address of your ntfy server, like https://ntfy.example.com": "Gib die Adresse deines ntfy-Servers ein, zum Beispiel https://ntfy.example.com",
 "Enter your ntfy server above. ProxCtrl listens on its own topic there, so nothing goes through any other service.": "Gib oben deinen ntfy-Server ein. ProxCtrl hört dort auf einem eigenen Topic, nichts läuft über einen anderen Dienst.",
 "GNU General Public License v3.0": "GNU General Public License v3.0",
-"GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-FREE · TELEMETRY-FREE · ARM64",
+"GOOGLE-FREE · TELEMETRY-FREE · ARM64": "GOOGLE-FREI · OHNE TELEMETRIE · ARM64",
 "GZIP": "GZIP",
 "HA: {a0}": "HA: {a0}",
 "ID": "ID",

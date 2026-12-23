@@ -119,12 +119,14 @@ fn pad(title: &str) -> Rc<Pad> {
     root.set_valign(gtk::Align::Center);
     root.set_halign(gtk::Align::Center);
     root.set_margin_top(24);
+    root.set_margin_start(20);
+    root.set_margin_end(20);
     root.set_margin_bottom(24);
     let badge = gtk::Image::builder().icon_name("system-lock-screen-symbolic").pixel_size(30).css_classes(["hero"]).halign(gtk::Align::Center).build();
     badge.set_size_request(72, 72);
     root.append(&badge);
     root.append(&gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["lock-brand"]).build());
-    root.append(&gtk::Label::builder().label(title).css_classes(["title-1"]).build());
+    root.append(&gtk::Label::builder().label(title).css_classes(["title-1"]).wrap(true).justify(gtk::Justification::Center).build());
     let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(30).css_classes(["dim-label"]).build();
     root.append(&message);
     let dots = gtk::Box::builder().spacing(10).halign(gtk::Align::Center).margin_top(6).margin_bottom(6).build();
