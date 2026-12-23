@@ -10,6 +10,7 @@ pub mod network;
 pub mod pci;
 pub mod services;
 pub mod updates;
+pub mod users;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -428,6 +429,8 @@ impl Tab {
             let w = self.win.clone();
             manage.add(&widgets::nav_row(t("Datacenter firewall"), Some(t("Rules for every node, security groups, IP sets and aliases")), Some("security-medium-symbolic"), move || firewall::open(&w, firewall::Part::Of(Scope::Datacenter))));
         }
+        let w = self.win.clone();
+        manage.add(&widgets::nav_row(t("Users and access"), Some(t("Who can sign in, API tokens and permissions")), Some("system-users-symbolic"), move || users::open(&w)));
         if can_list_updates || can_audit {
             let reboot = st.kernel.as_ref().is_some_and(|k| k.reboot_required());
             let mut sub = vec![];

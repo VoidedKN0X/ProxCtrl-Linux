@@ -117,6 +117,7 @@ fn open_now(win: &Window, target: &str) {
             }
         }
         "dc-firewall" => node::firewall::open(win, node::firewall::Part::Of(crate::api::host_firewall::Scope::Datacenter)),
+        "users" => node::users::open(win),
         "fw-group" => node::firewall::open(win, node::firewall::Part::Of(crate::api::host_firewall::Scope::Group(parts.get(1).unwrap_or(&"").to_string()))),
         "fw-ipset" => node::firewall::open(win, node::firewall::Part::IpSet(parts.get(1).unwrap_or(&"").to_string())),
         "node-firewall" | "node-services" | "node-updates" | "node-network" | "node-pci" | "node-journal" | "cluster" => {

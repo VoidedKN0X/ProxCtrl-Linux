@@ -69,6 +69,8 @@ Everything ProxCtrl for Android does, on a Linux phone:
   restart), **updates** with changelogs and a package database refresh (and a note when a newer
   kernel waits for a reboot), **network and SDN**, **GPU and PCI passthrough** (which card is given to
   which guest), reboot and shutdown after typing the node name, and **Wake-on-LAN**.
+- **Users and access** on the Node tab: the server's users, their API tokens and permissions; turn a user
+  off or on, or remove an API token (always asked first; never the user or token ProxCtrl signs in with).
 - **Clusters** (shown when there is more than one node): members and quorum, high availability,
   storage replication and Ceph.
 - **Notifications**: ProxCtrl's own background checks every 15, 30 or 60 minutes (guest disk almost

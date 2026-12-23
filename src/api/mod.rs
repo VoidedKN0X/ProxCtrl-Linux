@@ -10,6 +10,7 @@
 //! redirects, and following one could send the login to another host), and plain HTTP is only used
 //! for a server whose http:// address was accepted after a warning.
 
+pub mod access;
 pub mod auth;
 pub mod backup_jobs;
 pub mod cluster;
