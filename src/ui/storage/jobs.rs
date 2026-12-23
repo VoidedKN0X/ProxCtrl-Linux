@@ -239,8 +239,7 @@ impl Screen {
         }
         b.append(&last);
         if writable {
-            let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-            buttons.set_margin_top(8);
+            let buttons = adw::WrapBox::builder().child_spacing(8).line_spacing(8).margin_top(8).build();
             let run = gtk::Button::builder().child(&adw::ButtonContent::builder().icon_name("media-playback-start-symbolic").label(t("Run now")).build()).sensitive(self.can_run() && !self.tracker.busy()).build();
             let edit = gtk::Button::builder().child(&adw::ButtonContent::builder().icon_name("document-edit-symbolic").label(t("Edit")).build()).sensitive(self.can_edit(job) && !self.tracker.busy()).build();
             {

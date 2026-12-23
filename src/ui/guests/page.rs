@@ -344,7 +344,7 @@ impl Page {
             line.append(&gtk::Label::builder().label(f("{a0} on {a1}", &[("a0", &state_label), ("a1", &self.r.node)])).xalign(0.0).hexpand(true).css_classes(["title-4"]).build());
             if state_s == "running" {
                 if let Some(s) = st {
-                    line.append(&gtk::Label::builder().label(f("Up {a0}", &[("a0", &fmt::uptime(s.uptime))])).css_classes(["muted"]).build());
+                    line.append(&gtk::Label::builder().label(f("Up {a0}", &[("a0", &fmt::uptime(s.uptime))])).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["muted"]).build());
                 }
             }
             h.append(&line);
@@ -367,8 +367,9 @@ impl Page {
             let allowed = session::can(&acl, gapi::PRIV_POWER);
             let run_state = d.status.as_ref().map(|s| s.run_state());
             let row = gtk::Box::builder().spacing(8).margin_start(12).margin_end(12).margin_top(8).margin_bottom(4).build();
-            let actions = gtk::Box::builder().spacing(8).homogeneous(true).hexpand(true).build();
-            for a in PowerAction::BULK {
+            let actions = gtk::Grid::builder().column_spacing(8).row_spacing(8).column_homogeneous(true).hexpand(true).build();
+            let cols = rows::power_columns();
+            for (i, a) in PowerAction::BULK.into_iter().enumerate() {
                 let b = gtk::Button::builder().css_classes(["power-button"]).sensitive(allowed && a.applies_to(g, run_state.as_deref())).build();
                 let bx = gtk::Box::new(gtk::Orientation::Vertical, 2);
                 bx.append(&gtk::Image::from_icon_name(rows::action_icon(a)));
@@ -376,7 +377,7 @@ impl Page {
                 b.set_child(Some(&bx));
                 let m = self.clone();
                 b.connect_clicked(move |_| m.power(a));
-                actions.append(&b);
+                actions.attach(&b, i as i32 % cols, i as i32 / cols, 1, 1);
             }
             row.append(&actions);
             if self.r.kind == GuestType::Qemu {
@@ -545,17 +546,23 @@ impl Page {
                 let sub: Vec<String> = [Some(dk.volume.clone()).filter(|v| !v.is_empty()), dk.size.map(fmt::bytes)].into_iter().flatten().collect();
                 let row = widgets::row(&title, Some(&sub.join("\n")), Some("drive-harddisk-symbolic"));
                 let movable = can_move && dk.storage().is_some() && !(running_vm && dk.key.starts_with("tpmstate"));
+                // Side by side, or below each other where the two names leave the disk no room (German).
+                let stack = (t("Move").chars().count() + t("Grow").chars().count()) as i32 > 14 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304);
+                let ops = gtk::Box::builder().orientation(if stack { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal }).valign(gtk::Align::Center).build();
                 if movable {
                     let b = gtk::Button::builder().label(t("Move")).css_classes(["flat"]).valign(gtk::Align::Center).build();
                     let (m, dk2) = (self.clone(), dk.clone());
                     b.connect_clicked(move |_| m.move_disk(&dk2));
-                    row.add_suffix(&b);
+                    ops.append(&b);
                 }
                 if can_resize && dk.resizable() {
                     let b = gtk::Button::builder().label(t("Grow")).css_classes(["flat"]).valign(gtk::Align::Center).build();
                     let (m, dk2) = (self.clone(), dk.clone());
                     b.connect_clicked(move |_| m.grow(&dk2));
-                    row.add_suffix(&b);
+                    ops.append(&b);
+                }
+                if ops.first_child().is_some() {
+                    row.add_suffix(&ops);
                 }
                 grp.add(&row);
             }
@@ -957,7 +964,7 @@ fn usage_line(label: &str, value: &str, fraction: Option<f64>, warn: u32) -> gtk
     b.add_css_class("usage-line");
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     top.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    top.append(&gtk::Label::builder().label(value).css_classes(["caption", "muted"]).wrap(true).build());
+    top.append(&gtk::Label::builder().label(value).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["caption", "muted"]).build());
     if fraction.is_some() {
         top.append(&gtk::Label::builder().label(rows::pct(fraction)).css_classes(["heading", "numeric"]).build());
     }

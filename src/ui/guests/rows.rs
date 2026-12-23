@@ -32,6 +32,13 @@ pub fn status_label(status: &str) -> &'static str {
     }
 }
 
+/// The four power buttons go two by two where their names don't fit four across ("Herunterfahren", or
+/// large text), so none is cut off.
+pub fn power_columns() -> i32 {
+    let longest = PowerAction::BULK.iter().map(|a| action_label(*a).chars().count()).max().unwrap_or(0) as i32;
+    if longest > 10 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) { 2 } else { 4 }
+}
+
 pub fn action_label(a: PowerAction) -> &'static str {
     match a {
         PowerAction::Start => t("Start"),
@@ -137,6 +144,8 @@ fn badge(g: &Guest, selecting: bool, selected: bool, size: i32) -> gtk::Widget {
         o.add_overlay(&d);
     }
     o.set_valign(gtk::Align::Start);
+    // The picture's expand must not reach the row, or every tile takes another width.
+    o.set_hexpand(false);
     o.upcast()
 }
 

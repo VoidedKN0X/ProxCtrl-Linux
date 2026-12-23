@@ -270,6 +270,7 @@ pub fn unlock_with_pin(pin: &str) -> PinResult {
     if let Ok(mut v) = VAULT_KEY.lock() {
         *v = Some(k);
     }
+    crate::data::reset::cancel();
     PinResult::Ok
 }
 

@@ -91,7 +91,8 @@ Everything ProxCtrl for Android does, on a Linux phone:
   (gnome-keyring), and the **app lock** with its own PIN (600,000 rounds of PBKDF2), fingerprint
   unlock through fprintd, a wait after wrong PINs that survives restarts, "lock again" timing,
   **Confirm changes** before anything changes a server, **Background checks while locked** (off:
-  your logins are also encrypted with the PIN while ProxCtrl is locked), and "Forgot PIN?".
+  your logins are also encrypted with the PIN while ProxCtrl is locked), and "Forgot PIN?", which asks for the phone's own
+  password and removes your servers before the lock goes off.
 - **Ctrl Tonal look**: every screen in deep tones of one colour (soft light ones in light mode),
   worked out from ProxCtrl's yellow or, with **Colour from wallpaper** (on by default), from the
   phone's accent colour; solid rounded cards, the CPU load as a glowing ring, a floating pill tab
@@ -183,8 +184,7 @@ floating windows over confirmations (Phosh has none), the Android battery-optimi
 ntfy app's battery note (Linux has no per-app battery limits; ProxCtrl keeps running in the
 background and starts at login while notifications are on), the notification permission prompt and
 notification channels, hiding notification text on the lock screen (that's Phosh's own setting),
-confirming "Forgot PIN?" with the phone's screen lock (no such prompt for apps; with a fingerprint
-enrolled it asks for that), marking copied console text as sensitive for keyboards, the console's
+marking copied console text as sensitive for keyboards, the console's
 rotate button (apps can't turn the screen), the Material You wallpaper palette (Phosh offers one
 accent colour, so the tones are worked out from it the way ProxCtrl works them out from its own
 yellow), the Android Share menu (console text is saved to a file

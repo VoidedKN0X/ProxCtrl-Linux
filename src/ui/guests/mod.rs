@@ -174,7 +174,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     sel_top.append(&count);
     sel_top.append(&all_btn);
     sel.append(&sel_top);
-    let actions = gtk::Box::builder().spacing(8).homogeneous(true).margin_start(12).margin_end(12).margin_bottom(4).build();
+    let actions = gtk::Grid::builder().column_spacing(8).row_spacing(8).column_homogeneous(true).margin_start(12).margin_end(12).margin_bottom(4).build();
     sel.append(&actions);
     head.add_named(&sel, Some("select"));
     root.append(&head);
@@ -215,7 +215,8 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
         shown: RefCell::new(vec![]),
         built: RefCell::new(None),
     });
-    for a in PowerAction::BULK {
+    let cols = rows::power_columns();
+    for (i, a) in PowerAction::BULK.into_iter().enumerate() {
         let b = gtk::Button::builder().css_classes(["bulk-action"]).build();
         let bx = gtk::Box::new(gtk::Orientation::Vertical, 2);
         bx.append(&gtk::Image::from_icon_name(rows::action_icon(a)));
@@ -223,7 +224,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
         b.set_child(Some(&bx));
         let m = me.clone();
         b.connect_clicked(move |_| m.bulk(a));
-        actions.append(&b);
+        actions.attach(&b, i as i32 % cols, i as i32 / cols, 1, 1);
     }
     {
         let m = me.clone();

@@ -609,7 +609,7 @@ fn node_header(node: &str, state: &str, status: Option<&NodeStatus>) -> gtk::Box
     row.append(&dot);
     row.append(&gtk::Label::builder().label(node).xalign(0.0).hexpand(true).css_classes(["title-2"]).build());
     if let Some(s) = status.filter(|s| s.uptime > 0) {
-        row.append(&gtk::Label::builder().label(f("Up {a0}", &[("a0", &fmt::uptime(s.uptime))])).css_classes(["muted"]).build());
+        row.append(&gtk::Label::builder().label(f("Up {a0}", &[("a0", &fmt::uptime(s.uptime))])).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["muted"]).build());
     } else if state == "offline" {
         row.append(&gtk::Label::builder().label(t("Offline")).css_classes(["muted"]).build());
     }
@@ -636,7 +636,7 @@ fn usage_line(label: &str, value: &str, fraction: Option<f64>, warn: u32) -> gtk
     b.set_margin_bottom(10);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    row.append(&gtk::Label::builder().label(value).css_classes(["caption", "muted"]).build());
+    row.append(&gtk::Label::builder().label(value).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["caption", "muted"]).build());
     if let Some(fr) = fraction {
         row.append(&gtk::Label::builder().label(f("{a0}%", &[("a0", &fmt::percent(fr))])).css_classes(["heading"]).build());
     }
@@ -662,7 +662,7 @@ fn details_group(s: &NodeStatus) -> Group {
         g.add(&widgets::row(t("CPU"), Some(&s.cpu_model), None));
     }
     if s.cpus > 0 {
-        let v = if s.sockets > 0 { f("{a0} sockets, {a1} CPUs", &[("a0", &s.sockets), ("a1", &s.cpus)]) } else { s.cpus.to_string() };
+        let v = if s.sockets > 0 { crate::i18n::p("{n} socket, {a1} CPUs", "{n} sockets, {a1} CPUs", s.sockets as i64, &[("a1", &s.cpus)]) } else { s.cpus.to_string() };
         g.add(&widgets::row(t("Sockets and CPUs"), Some(&v), None));
     }
     if s.mem_total > 0 {

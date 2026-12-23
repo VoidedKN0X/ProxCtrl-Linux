@@ -657,7 +657,7 @@
 "Online": "Online",
 "Only letters, digits and _ (no spaces, dots or dashes)": "Nur Buchstaben, Ziffern und _ (keine Leerzeichen, Punkte oder Bindestriche)",
 "Only root@pam can set features on privileged containers.": "Nur root@pam kann Funktionen auf privilegierten Containern setzen.",
-"Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours": "Nur starke Biometrie wie dein Fingerabdruck, geprüft von der sicheren Hardware des Handys. Nach einem Neustart und alle 72 Stunden ist trotzdem die PIN nötig",
+"Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours": "Dein Fingerabdruck, geprüft vom Handy selbst. Die PIN wird nach einem Neustart und alle 72 Stunden weiterhin gebraucht",
 "Only the first {a0} lines are shown. The full log is on the server.": "Nur die ersten {a0} Zeilen werden angezeigt. Das vollständige Protokoll ist auf dem Server.",
 "Only these": "Nur diese",
 "Only when the app restarts": "Nur beim Neustart der App",
@@ -887,7 +887,7 @@
 "Source code": "Quellcode",
 "Source port": "Quellport",
 "Source port {a0}": "Quellport {a0}",
-"Speed limit (MiB/s, optional)": "Geschwindigkeitslimit (MiB/s, optional)",
+"Speed limit (MiB/s, optional)": "Max. Tempo (MiB/s, optional)",
 "Start": "Starten",
 "Start after creating": "Nach dem Erstellen starten",
 "Start afterwards": "Danach starten",
@@ -965,7 +965,7 @@
 "The VM is frozen in memory. Resume continues exactly where it stopped.": "Die VM wird im Arbeitsspeicher eingefroren. „Fortsetzen“ macht genau dort weiter, wo sie angehalten hat.",
 "The VM keeps running while it moves (live migration). Disks on shared storage stay where they are.": "Die VM läuft während des Verschiebens weiter (Live-Migration). Disks auf geteiltem Speicher bleiben, wo sie sind.",
 "The VM's memory is written to storage and the VM stops. Start brings it back where it was.": "Der Arbeitsspeicher der VM wird in den Speicher geschrieben und die VM stoppt. „Starten“ holt sie dorthin zurück, wo sie war.",
-"The app PIN is never stored. It is checked with a key in the phone's secure hardware, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your servers so you can add them again.": "Die App-PIN wird nie gespeichert. Sie wird mit einem Schlüssel in der sicheren Hardware des Handys geprüft, und nach 5 falschen Versuchen musst du warten (30 Sekunden, jeweils doppelt so lang bis 15 Minuten). Vergessen? Der Sperrbildschirm kann deine Server entfernen, damit du sie neu hinzufügen kannst.",
+"The app PIN is never stored. It is checked with a key in the phone's keyring, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your servers so you can add them again.": "Die App-PIN wird nie gespeichert. Sie wird mit einem Schlüssel im Schlüsselbund des Handys geprüft, und nach 5 falschen Versuchen musst du warten (30 Sekunden, jeweils doppelt so lang bis 15 Minuten). Vergessen? Der Sperrbildschirm kann deine Server entfernen, damit du sie neu hinzufügen kannst.",
 "The backup from {a0} on {a1} ({a2}) is deleted for good.": "Das Backup vom {a0} auf {a1} ({a2}) wird endgültig gelöscht.",
 "The certificate of {a0} isn't trusted.": "Dem Zertifikat von {a0} wird nicht vertraut.",
 "The clipboard is empty.": "Die Zwischenablage ist leer.",
@@ -1369,5 +1369,8 @@
 "Remove {a0} from the IP set": "{a0} aus dem IP-Set entfernen",
 "A network interface of the node, like vmbr0": "Eine Netzwerkschnittstelle der Node, z. B. vmbr0",
 "The firewall is on: the rule applies as soon as you save. A new rule goes to the top of the list.": "Die Firewall ist ein: Die Regel gilt, sobald du speicherst. Eine neue Regel kommt an den Anfang der Liste.",
-"The firewall is off here, so the rule only applies once it's turned on. A new rule goes to the top of the list.": "Die Firewall ist hier aus, die Regel gilt also erst nach dem Einschalten. Eine neue Regel kommt an den Anfang der Liste."
+"The firewall is off here, so the rule only applies once it's turned on. A new rule goes to the top of the list.": "Die Firewall ist hier aus, die Regel gilt also erst nach dem Einschalten. Eine neue Regel kommt an den Anfang der Liste.",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Es konnte nicht alles gelöscht werden, deshalb bleibt die App-Sperre an. Versuche es noch einmal.",
+"{n} socket, {a1} CPUs": "{n} Socket, {a1} CPUs",
+"{n} sockets, {a1} CPUs": "{n} Sockets, {a1} CPUs"
 }

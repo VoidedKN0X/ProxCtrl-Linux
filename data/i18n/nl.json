@@ -657,7 +657,7 @@
 "Online": "Online",
 "Only letters, digits and _ (no spaces, dots or dashes)": "Alleen letters, cijfers en _ (geen spaties, punten of streepjes)",
 "Only root@pam can set features on privileged containers.": "Alleen root@pam kan features instellen op privileged containers.",
-"Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours": "Alleen sterke biometrie zoals je vingerafdruk, gecontroleerd door de beveiligde hardware van de telefoon. De pincode blijft nodig na een herstart en om de 72 uur",
+"Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours": "Je vingerafdruk, gecontroleerd door de telefoon zelf. De pincode blijft nodig na een herstart en om de 72 uur",
 "Only the first {a0} lines are shown. The full log is on the server.": "Alleen de eerste {a0} regels worden getoond. De volledige log staat op de server.",
 "Only these": "Alleen deze",
 "Only when the app restarts": "Alleen wanneer de app opnieuw start",
@@ -887,7 +887,7 @@
 "Source code": "Broncode",
 "Source port": "Bronpoort",
 "Source port {a0}": "Bronpoort {a0}",
-"Speed limit (MiB/s, optional)": "Snelheidslimiet (MiB/s, optioneel)",
+"Speed limit (MiB/s, optional)": "Max. snelheid (MiB/s, optioneel)",
 "Start": "Starten",
 "Start after creating": "Starten na het aanmaken",
 "Start afterwards": "Daarna starten",
@@ -965,7 +965,7 @@
 "The VM is frozen in memory. Resume continues exactly where it stopped.": "De VM wordt bevroren in het geheugen. Hervatten gaat verder precies waar hij gestopt is.",
 "The VM keeps running while it moves (live migration). Disks on shared storage stay where they are.": "De VM blijft draaien terwijl ze verhuist (live migratie). Schijven op gedeelde opslag blijven waar ze zijn.",
 "The VM's memory is written to storage and the VM stops. Start brings it back where it was.": "Het geheugen van de VM wordt naar de opslag geschreven en de VM stopt. Starten brengt hem terug waar hij was.",
-"The app PIN is never stored. It is checked with a key in the phone's secure hardware, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your servers so you can add them again.": "De app-pincode wordt nooit opgeslagen. Ze wordt gecontroleerd met een sleutel in de beveiligde hardware van de telefoon, en na 5 foute pogingen moet je wachten (30 seconden, telkens het dubbele tot 15 minuten). Vergeten? Het vergrendelscherm kan je servers verwijderen, zodat je ze opnieuw kunt toevoegen.",
+"The app PIN is never stored. It is checked with a key in the phone's keyring, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your servers so you can add them again.": "De app-pincode wordt nooit opgeslagen. Ze wordt gecontroleerd met een sleutel in de sleutelbos van de telefoon, en na 5 foute pogingen moet je wachten (30 seconden, telkens het dubbele tot 15 minuten). Vergeten? Het vergrendelscherm kan je servers verwijderen, zodat je ze opnieuw kunt toevoegen.",
 "The backup from {a0} on {a1} ({a2}) is deleted for good.": "De back-up van {a0} op {a1} ({a2}) wordt voorgoed verwijderd.",
 "The certificate of {a0} isn't trusted.": "Het certificaat van {a0} wordt niet vertrouwd.",
 "The clipboard is empty.": "Het klembord is leeg.",
@@ -1369,5 +1369,8 @@
 "Remove {a0} from the IP set": "{a0} uit de IP-set verwijderen",
 "A network interface of the node, like vmbr0": "Een netwerkinterface van de node, zoals vmbr0",
 "The firewall is on: the rule applies as soon as you save. A new rule goes to the top of the list.": "De firewall staat aan: de regel geldt zodra je opslaat. Een nieuwe regel komt bovenaan de lijst.",
-"The firewall is off here, so the rule only applies once it's turned on. A new rule goes to the top of the list.": "De firewall staat hier uit, dus de regel geldt pas zodra hij wordt ingeschakeld. Een nieuwe regel komt bovenaan de lijst."
+"The firewall is off here, so the rule only applies once it's turned on. A new rule goes to the top of the list.": "De firewall staat hier uit, dus de regel geldt pas zodra hij wordt ingeschakeld. Een nieuwe regel komt bovenaan de lijst.",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
+"{n} socket, {a1} CPUs": "{n} socket, {a1} CPU's",
+"{n} sockets, {a1} CPUs": "{n} sockets, {a1} CPU's"
 }

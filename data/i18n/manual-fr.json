@@ -94,5 +94,8 @@
 "—": "—",
 "Run in the background": "Fonctionner en arrière-plan",
 "Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Garde ProxCtrl actif après sa fermeture et le lance à la connexion. Désactivé : ni vérifications ni notifications push tant qu'il est fermé.",
-"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Le HTTP non chiffré n'est autorisé que pour les adresses de votre propre réseau ou VPN. Utilisez https:// pour ce serveur."
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Le HTTP non chiffré n'est autorisé que pour les adresses de votre propre réseau ou VPN. Utilisez https:// pour ce serveur.",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Impossible de tout supprimer : le verrouillage reste donc activé. Réessayez.",
+"{n} socket, {a1} CPUs": "{n} socket, {a1} CPU",
+"{n} sockets, {a1} CPUs": "{n} sockets, {a1} CPU"
 }

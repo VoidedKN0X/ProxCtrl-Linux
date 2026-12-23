@@ -94,5 +94,8 @@
 "—": "—",
 "Run in the background": "Op de achtergrond draaien",
 "Keeps ProxCtrl running after you close it, and starts it when you log in. Off: no checks or push notifications while it's closed.": "Houdt ProxCtrl actief nadat je het sluit en start het wanneer je inlogt. Uit: geen controles of pushmeldingen zolang het gesloten is.",
-"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Gewone HTTP is alleen toegestaan voor adressen op je eigen netwerk of VPN. Gebruik https:// voor deze server."
+"Plain HTTP is only allowed for addresses on your own network or VPN. Use https:// for this server.": "Gewone HTTP is alleen toegestaan voor adressen op je eigen netwerk of VPN. Gebruik https:// voor deze server.",
+"Couldn't delete everything, so the app lock stays on. Try again.": "Kon niet alles verwijderen, dus de app-vergrendeling blijft aan. Probeer het opnieuw.",
+"{n} socket, {a1} CPUs": "{n} socket, {a1} CPU's",
+"{n} sockets, {a1} CPUs": "{n} sockets, {a1} CPU's"
 }

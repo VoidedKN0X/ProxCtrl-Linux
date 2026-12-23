@@ -31,9 +31,40 @@ where
     F: Future<Output = T> + Send + 'static,
     T: Send + 'static,
 {
-    match rt().spawn(fut).await {
+    let r = rt().spawn(fut).await;
+    not_mid_tap().await;
+    match r {
         Ok(v) => v,
         Err(e) => std::panic::resume_unwind(e.into_panic()),
+    }
+}
+
+static TOUCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Notes whether a finger (or mouse button) is down in `win`, for [`run`].
+pub fn watch_touch(win: &impl gtk::prelude::IsA<gtk::Widget>) {
+    use gtk::prelude::*;
+    let c = gtk::EventControllerLegacy::new();
+    c.set_propagation_phase(gtk::PropagationPhase::Capture);
+    c.connect_event(|_, e| {
+        match e.event_type() {
+            gtk::gdk::EventType::TouchBegin | gtk::gdk::EventType::ButtonPress => TOUCHED.store(true, std::sync::atomic::Ordering::Relaxed),
+            gtk::gdk::EventType::TouchEnd | gtk::gdk::EventType::TouchCancel | gtk::gdk::EventType::ButtonRelease => TOUCHED.store(false, std::sync::atomic::Ordering::Relaxed),
+            _ => {}
+        }
+        gtk::glib::Propagation::Proceed
+    });
+    win.add_controller(c);
+}
+
+/// An answer that comes in during a tap waits for the finger to lift (at most 0.6 s): the screens build
+/// their rows anew with it, and a row that goes away under the finger never gets its tap.
+async fn not_mid_tap() {
+    for _ in 0..12 {
+        if !TOUCHED.load(std::sync::atomic::Ordering::Relaxed) || !gtk::glib::MainContext::default().is_owner() {
+            return;
+        }
+        gtk::glib::timeout_future(std::time::Duration::from_millis(50)).await;
     }
 }
 

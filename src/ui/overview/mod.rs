@@ -338,7 +338,7 @@ fn meter(label: &str, value: &str, fraction: Option<f64>) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 6);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    row.append(&gtk::Label::builder().label(value).css_classes(["data", "muted"]).build());
+    row.append(&gtk::Label::builder().label(value).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["data", "muted"]).build());
     if let Some(fr) = fraction {
         row.append(&gtk::Label::builder().label(f("{a0}%", &[("a0", &fmt::percent(fr))])).css_classes(["data", "strong"]).build());
     }

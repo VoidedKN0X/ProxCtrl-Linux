@@ -22,7 +22,7 @@ pub fn decimal(s: &str) -> String {
 /// Binary units like the Proxmox web UI: 1.5 GiB, 512 MiB.
 pub fn bytes(n: i64) -> String {
     if n < 1024 {
-        return format!("{} B", n.max(0));
+        return format!("{}\u{a0}B", n.max(0));
     }
     let units = ["KiB", "MiB", "GiB", "TiB", "PiB"];
     let mut d = n as f64 / 1024.0;
@@ -31,7 +31,7 @@ pub fn bytes(n: i64) -> String {
         d /= 1024.0;
         i += 1;
     }
-    let s = if d >= 100.0 { format!("{:.0} {}", d, units[i]) } else { format!("{:.1} {}", d, units[i]) };
+    let s = if d >= 100.0 { format!("{:.0}\u{a0}{}", d, units[i]) } else { format!("{:.1}\u{a0}{}", d, units[i]) };
     decimal(&s)
 }
 

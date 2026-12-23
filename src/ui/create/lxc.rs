@@ -328,7 +328,7 @@ fn render(body: &gtk::Box, step: usize, st: &St, ww: &std::rc::Weak<Wizard>, win
             }
             let ts = s.tmpl_storage.clone();
             let can_download = ts.as_ref().is_some_and(|id| session::can(&format!("/storage/{id}"), create::PRIV_TEMPLATE));
-            let row = gtk::Box::builder().spacing(6).margin_start(12).margin_end(12).build();
+            let row = adw::WrapBox::builder().child_spacing(6).margin_start(12).margin_end(12).build();
             let dl = gtk::Button::builder().css_classes(["flat"]).sensitive(can_download).build();
             dl.set_child(Some(&adw::ButtonContent::builder().icon_name("folder-download-symbolic").label(t("Download templates")).build()));
             {

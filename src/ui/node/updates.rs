@@ -85,13 +85,12 @@ impl Screen {
         }
         let path = node::acl(&self.node);
         let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        buttons.set_homogeneous(true);
         buttons.set_margin_start(12);
         buttons.set_margin_end(12);
         buttons.set_margin_top(8);
         buttons.set_margin_bottom(8);
         if !session::read_only() {
-            let b = gtk::Button::builder().css_classes(["pill"]).sensitive(session::can(&path, node::PRIV_MODIFY) && !self.tracker.busy()).build();
+            let b = gtk::Button::builder().hexpand(true).css_classes(["pill"]).sensitive(session::can(&path, node::PRIV_MODIFY) && !self.tracker.busy()).build();
             b.set_child(Some(&adw::ButtonContent::builder().icon_name("view-refresh-symbolic").label(t("Refresh")).build()));
             let me = self.clone();
             b.connect_clicked(move |_| {
@@ -104,7 +103,7 @@ impl Screen {
             buttons.append(&b);
         }
         if session::can(&path, node::PRIV_CONSOLE) {
-            let b = gtk::Button::builder().css_classes(["pill"]).build();
+            let b = gtk::Button::builder().hexpand(true).css_classes(["pill"]).build();
             b.set_child(Some(&adw::ButtonContent::builder().icon_name("utilities-terminal-symbolic").label(t("Shell")).build()));
             let (w, n) = (self.win.clone(), self.node.clone());
             b.connect_clicked(move |_| super::shell(&w, &n));

@@ -71,7 +71,7 @@ fn content(win: &Window) -> gtk::Box {
     body.append(&g.root);
 
     let lock_on = lock::enabled();
-    let g = Group::new(Some(t("Privacy and security"))).with_footer(t("The app PIN is never stored. It is checked with a key in the phone's secure hardware, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your servers so you can add them again."));
+    let g = Group::new(Some(t("Privacy and security"))).with_footer(t("The app PIN is never stored. It is checked with a key in the phone's keyring, and after 5 wrong tries you have to wait (30 seconds, doubling up to 15 minutes). Forgot it? The lock screen can remove your servers so you can add them again."));
     let w = win.clone();
     let sw = widgets::switch_row(t("App lock"), Some(t("Ask for an app PIN (and optionally your fingerprint) when opening ProxCtrl. It's separate from your phone's PIN")), Some("system-lock-screen-symbolic"), lock_on, move |on| {
         if on == lock::enabled() {
@@ -86,7 +86,7 @@ fn content(win: &Window) -> gtk::Box {
         let w = win.clone();
         g.add(&widgets::nav_row(t("Change app PIN"), Some(&f("At least {a0} digits, separate from your phone's PIN", &[("a0", &lock::PIN_MIN)])), Some("dialog-password-symbolic"), move || lock_ui::pin_request(&w, lock_ui::Request::Change, || {})));
         let w = win.clone();
-        let bio = widgets::switch_row(t("Unlock with fingerprint"), Some(t("Only strong biometrics such as your fingerprint, checked by the phone's secure hardware. The PIN is still needed after a restart and every 72 hours")), Some("auth-fingerprint-symbolic"), lock::biometric_enabled(), move |on| {
+        let bio = widgets::switch_row(t("Unlock with fingerprint"), Some(t("Your fingerprint, checked by the phone itself. The PIN is still needed after a restart and every 72 hours")), Some("auth-fingerprint-symbolic"), lock::biometric_enabled(), move |on| {
             if on == lock::biometric_enabled() {
                 return;
             }

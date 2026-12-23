@@ -751,15 +751,26 @@ pub fn sparkline(title: &str, series: Vec<Series>, format: impl Fn(f64) -> Strin
     let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     head.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
+    // Two lines with their names and values don't fit beside the title at large text, and one row that is
+    // too wide stretches every tab: they get a row of their own, which wraps.
+    let keys = adw::WrapBox::builder().child_spacing(12).line_spacing(2).build();
     for (i, s) in series.iter().enumerate() {
         if series.len() > 1 {
-            head.append(&key_swatch(i));
-            head.append(&gtk::Label::builder().label(&s.label).css_classes(["caption", "muted"]).margin_end(4).build());
+            let v = s.values.iter().rev().flatten().next().map(|v| format(*v)).unwrap_or_else(|| "—".into());
+            let k = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+            k.append(&key_swatch(i));
+            k.append(&gtk::Label::builder().label(&s.label).css_classes(["caption", "muted"]).build());
+            k.append(&gtk::Label::builder().label(&v).css_classes(["caption-heading", "numeric"]).build());
+            keys.append(&k);
+            continue;
         }
         let v = s.values.iter().rev().flatten().next().map(|v| format(*v)).unwrap_or_else(|| "—".into());
         head.append(&gtk::Label::builder().label(&v).css_classes(["caption-heading", "numeric"]).margin_end(6).build());
     }
     root.append(&head);
+    if series.len() > 1 {
+        root.append(&keys);
+    }
     let max = top.unwrap_or_else(|| series.iter().flat_map(|s| s.values.iter().flatten()).cloned().fold(0.0, f64::max));
     let max = if max <= 0.0 { 1.0 } else { max };
     let area = gtk::DrawingArea::builder().content_height(36).hexpand(true).build();
