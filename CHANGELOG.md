@@ -4,6 +4,10 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.15 (2026-12-23)
+
+"Forgot PIN?" now erases everything ProxCtrl keeps on this phone (servers, saved overview, settings) and says exactly what goes, as on Android; cut off halfway, it finishes at the next start.
+
 ## v1.0.14 (2026-12-23)
 
 New: users, API tokens and permissions. Turn a user on or off, and remove a token you no longer need.
