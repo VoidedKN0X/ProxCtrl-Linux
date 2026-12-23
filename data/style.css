@@ -156,7 +156,8 @@ textview.task-log, textview.task-log text { background: transparent; font-size: 
 /* CtrlType.Display: the node name, 56, bold, tight. */
 .ov-display { font-size: 42pt; font-weight: 700; letter-spacing: -2.2px; }
 /* CtrlType.Readout at 22: semibold, tight. */
-.ov-readout { font-size: 16.5pt; font-weight: 600; letter-spacing: -0.6px; }
+/* Figures of one width: the amount must not wrap at one reading and fit at the next. */
+.ov-readout { font-size: 16.5pt; font-weight: 600; letter-spacing: -0.6px; font-feature-settings: "tnum"; }
 .ov-guests-button { margin: 14px 20px 0 20px; padding: 10px 4px; border-radius: 14px; }
 .status-dot.big-dot { min-width: 12px; min-height: 12px; border-radius: 3px; }
 row.critical-title .title { color: var(--error-color); }

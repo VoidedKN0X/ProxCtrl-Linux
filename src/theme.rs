@@ -274,6 +274,26 @@ fn load_palette() {
         gtk::style_context_add_provider_for_display(&display, &provider, gtk::STYLE_PROVIDER_PRIORITY_APPLICATION - 1);
         p.replace(Some(provider));
     });
+    let list: Vec<_> = WATCHERS.with(|w| {
+        let mut w = w.borrow_mut();
+        w.retain(|(r, f)| r.upgrade().is_some() && f.strong_count() > 0);
+        w.iter().filter_map(|(_, f)| f.upgrade()).collect()
+    });
+    for f in list {
+        f();
+    }
+}
+
+thread_local! {
+    static WATCHERS: std::cell::RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, std::rc::Weak<dyn Fn()>)>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Calls `f` whenever the colours change (light or dark, the phone's accent), while `owner` is alive:
+/// for what is drawn in the palette's colours rather than styled.
+pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn() + 'static) {
+    use gtk::prelude::*;
+    let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
+    WATCHERS.with(|w| w.borrow_mut().push((weak, crate::ui::release::tie(owner, std::rc::Rc::new(f)))));
 }
 
 /// Call once at startup with the GResource prefix holding the CSS rules.

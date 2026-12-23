@@ -244,6 +244,22 @@ pub fn usage_bar(fraction: Option<f64>, warn_at: u32) -> gtk::ProgressBar {
     p
 }
 
+/// Moves a [usage_bar] to another value and colour.
+pub fn set_usage_bar(p: &gtk::ProgressBar, fraction: Option<f64>, warn_at: u32) {
+    let fr = fraction.unwrap_or(0.0).clamp(0.0, 1.0);
+    if (p.fraction() - fr).abs() > 0.0005 {
+        p.set_fraction(fr);
+    }
+    let now = usage_class(fraction, warn_at);
+    for c in ["error", "warning"] {
+        if c == now {
+            p.add_css_class(c);
+        } else {
+            p.remove_css_class(c);
+        }
+    }
+}
+
 /// A guest's or node's status as a small square (accent when running, grey when stopped).
 pub fn status_dot(status: &str) -> gtk::Box {
     let kind = match status {

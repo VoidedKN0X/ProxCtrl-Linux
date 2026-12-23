@@ -2,11 +2,12 @@
 //! The Overview tab (OverviewScreen.kt, AttentionList.kt): each node's health first (CPU load as the
 //! hero card, memory and root disk, details with the last hour's graphs, the node shell), then what
 //! needs attention, then the first guests. Refreshed every 5 seconds while on screen; the last state
-//! stays on screen, marked as out of date, when the server can't be reached.
+//! stays on screen, marked as out of date, when the server can't be reached. A refresh only changes the
+//! figures that moved; a part is built again when its shape changes (a node, a guest, a new warning).
 
 pub mod store;
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use adw::prelude::*;
@@ -26,42 +27,93 @@ const POLL_S: u32 = 5;
 const GUESTS_SHOWN: usize = 6;
 const COLLAPSED_COUNT: usize = 5;
 
+/// The tab and what it shows now, so a refresh can leave alone what is still right.
+struct View {
+    win: Window,
+    banner: gtk::Box,
+    nodes: gtk::Box,
+    attention: gtk::Box,
+    guests: gtk::Box,
+    /// "Show all" was tapped in the attention list.
+    expanded: Cell<bool>,
+    shown_nodes: RefCell<Vec<NodeView>>,
+    /// What the attention and guest lists were built from; None: not built.
+    shown_attention: RefCell<Option<String>>,
+    shown_guests: RefCell<Option<String>>,
+}
+
 pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
-    let outer = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let banner = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    outer.append(&banner);
-    let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let column = || gtk::Box::new(gtk::Orientation::Vertical, 0);
+    let outer = column();
+    let v = Rc::new(View {
+        win: win.clone(),
+        banner: column(),
+        nodes: column(),
+        attention: column(),
+        guests: column(),
+        expanded: Cell::new(false),
+        shown_nodes: Default::default(),
+        shown_attention: Default::default(),
+        shown_guests: Default::default(),
+    });
+    outer.append(&v.banner);
+    let body = column();
     body.set_margin_bottom(BOTTOM_CLEARANCE);
-    outer.append(&widgets::scroll(&body));
-    let expanded = Rc::new(Cell::new(false));
-    let render: Rc<dyn Fn()> = {
-        let (win, banner, body, expanded) = (win.clone(), banner.clone(), body.clone(), expanded.clone());
-        Rc::new(move || render(&win, &banner, &body, &expanded))
-    };
+    for part in [&v.nodes, &v.attention, &v.guests] {
+        body.append(part);
+    }
+    let sc = widgets::scroll(&body);
+    focus_scrolls_by_keyboard(&sc);
+    outer.append(&sc);
     {
-        let r = render.clone();
-        store::watch(&body, move || r());
+        let v = v.clone();
+        store::watch(&body, move || render(&v));
+    }
+    // Rights, settings (language, warning levels), colours or another server: everything anew.
+    {
+        let v = v.clone();
+        session::watch_access(&body, move || rebuild(&v));
     }
     {
-        let r = render.clone();
-        session::watch_access(&body, move || r());
+        let v = v.clone();
+        prefs::watch(&body, move |_| rebuild(&v));
     }
     {
-        let r = render.clone();
-        prefs::watch(&body, move |_| r());
+        let v = v.clone();
+        crate::theme::watch(&body, move || rebuild(&v));
     }
     {
-        let r = render.clone();
+        let v = v.clone();
         session::watch_active(&body, move || {
-            r();
+            rebuild(&v);
             refresh_now(true);
         });
     }
     let refresh = widgets::icon_button("view-refresh-symbolic", t("Retry"), |_| refresh_now(true));
     header.pack_end(&refresh);
-    render();
+    render(&v);
     parts::poll(&body, POLL_S, 60, || store::refresh(false));
     outer.upcast()
+}
+
+/// The window gives the first row it finds the focus when it opens, and a scrolled page follows its
+/// focus: the Overview opened halfway down, at its first warning. It follows from the first key on.
+fn focus_scrolls_by_keyboard(sc: &gtk::ScrolledWindow) {
+    let Some(view) = sc.child().and_downcast::<gtk::Viewport>() else { return };
+    view.set_scroll_to_focus(false);
+    let done = Cell::new(false);
+    sc.connect_map(move |sc| {
+        let Some(root) = sc.root().filter(|_| !done.replace(true)) else { return };
+        let keys = gtk::EventControllerKey::builder().propagation_phase(gtk::PropagationPhase::Capture).build();
+        let view = view.downgrade();
+        keys.connect_key_pressed(move |_, _, _, _| {
+            if let Some(v) = view.upgrade() {
+                v.set_scroll_to_focus(true);
+            }
+            glib::Propagation::Proceed
+        });
+        root.add_controller(keys);
+    });
 }
 
 fn refresh_now(force: bool) {
@@ -77,49 +129,106 @@ fn clear(b: &gtk::Box) {
     }
 }
 
-fn render(win: &Window, banner: &gtk::Box, body: &gtk::Box, expanded: &Rc<Cell<bool>>) {
+/// A label is only touched when it says something else (setting the same text still asks for a new
+/// layout).
+fn set_text(l: &gtk::Label, text: &str) {
+    if l.label() != text {
+        l.set_label(text);
+    }
+}
+
+/// Builds every part again.
+fn rebuild(v: &Rc<View>) {
+    v.shown_nodes.borrow_mut().clear();
+    v.shown_attention.replace(None);
+    v.shown_guests.replace(None);
+    render(v);
+}
+
+fn render(v: &Rc<View>) {
     let st = store::state();
     let p = prefs::load();
-    clear(banner);
-    clear(body);
+    clear(&v.banner);
     if session::access().error.is_some() {
-        banner.append(&parts::connection_banner(win));
+        v.banner.append(&parts::connection_banner(&v.win));
     } else if let Some(e) = st.error.clone() {
-        banner.append(&parts::stale_banner(st.updated_at, &anyhow::Error::new(e), || refresh_now(true)));
+        v.banner.append(&parts::stale_banner(st.updated_at, &anyhow::Error::new(e), || refresh_now(true)));
     }
-    if st.nodes.is_empty() && st.updated_at == 0 && st.error.is_none() {
-        body.append(&widgets::loading());
+    let loading = st.nodes.is_empty() && st.updated_at == 0 && st.error.is_none();
+    render_nodes(v, &st, &p, loading);
+    render_attention(v, &st, &p);
+    render_guests(v, &st, loading);
+}
+
+fn render_nodes(v: &Rc<View>, st: &crate::api::overview::OverviewState, p: &prefs::Prefs, loading: bool) {
+    let shell = |n: &NodeEntry| n.is_online() && session::can(&crate::api::node::acl(&n.node), crate::api::node::PRIV_CONSOLE);
+    let status = |n: &NodeEntry| st.node_status.get(&n.node);
+    let rrd = |n: &NodeEntry| st.rrd.get(&n.node).map(|r| r.as_slice()).unwrap_or(&[]);
+    let mut shown = v.shown_nodes.borrow_mut();
+    let same = !shown.is_empty() && shown.len() == st.nodes.len() && st.nodes.iter().zip(shown.iter()).all(|(n, s)| s.shape == shape(n, status(n), shell(n)));
+    if !same {
+        shown.clear();
+        clear(&v.nodes);
+        if loading {
+            v.nodes.append(&widgets::loading());
+            return;
+        }
+        for n in &st.nodes {
+            let view = node_section(&v.win, n, status(n), shell(n));
+            v.nodes.append(&view.root);
+            shown.push(view);
+        }
+    }
+    for (n, view) in st.nodes.iter().zip(shown.iter()) {
+        view.update(n, status(n), rrd(n), p.disk_warn_percent, p.mem_warn_percent);
+    }
+}
+
+fn render_attention(v: &Rc<View>, st: &crate::api::overview::OverviewState, p: &prefs::Prefs) {
+    if st.updated_at <= 0 {
+        v.shown_attention.replace(None);
+        clear(&v.attention);
         return;
     }
-    let can_shell = |n: &str| session::can(&crate::api::node::acl(n), crate::api::node::PRIV_CONSOLE);
-    for n in &st.nodes {
-        body.append(&node_section(win, n, st.node_status.get(&n.node), st.rrd.get(&n.node).map(|v| v.as_slice()).unwrap_or(&[]), p.disk_warn_percent, p.mem_warn_percent, n.is_online() && can_shell(&n.node)));
+    let items = crate::api::overview::compute(st, p.disk_warn_percent, p.mem_warn_percent, p.backup_max_age_days);
+    let server = session::active().map(|s| s.display_name()).unwrap_or_default();
+    let rows: Vec<Row> = items.iter().map(Row::new).collect();
+    let now = format!("{server:?} {} {rows:?}", v.expanded.get());
+    if v.shown_attention.borrow().as_deref() == Some(now.as_str()) {
+        return;
     }
-    if st.updated_at > 0 {
-        let items = crate::api::overview::compute(&st, p.disk_warn_percent, p.mem_warn_percent, p.backup_max_age_days);
-        let server = session::active().map(|s| s.display_name()).unwrap_or_default();
-        body.append(&attention_card(win, &items, &server, expanded, banner, body));
+    v.shown_attention.replace(Some(now));
+    clear(&v.attention);
+    v.attention.append(&attention_card(v, rows, &server));
+}
+
+fn render_guests(v: &Rc<View>, st: &crate::api::overview::OverviewState, loading: bool) {
+    let mut all: Vec<&Guest> = st.guests.iter().filter(|g| !g.template && !loading).collect();
+    let running = all.iter().filter(|g| g.is_running()).count() as i64;
+    all.sort_by_key(|g| g.vmid);
+    let now = format!("{running} {} {:?}", all.len(), all.iter().take(GUESTS_SHOWN).map(|g| (&g.node, g.kind, g.vmid, g.display_name(), &g.status)).collect::<Vec<_>>());
+    if v.shown_guests.borrow().as_deref() == Some(now.as_str()) {
+        return;
     }
-    let all: Vec<&Guest> = st.guests.iter().filter(|g| !g.template).collect();
-    if !all.is_empty() {
-        let running = all.iter().filter(|g| g.is_running()).count() as i64;
-        let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        head.append(&gtk::Label::builder().label(t("Guests")).xalign(0.0).hexpand(true).css_classes(["title-4"]).build());
-        head.append(&gtk::Label::builder().label(f("{a0} / {a1} running", &[("a0", &running), ("a1", &all.len())]).to_uppercase()).css_classes(["status-text", "muted"]).build());
-        head.append(&gtk::Image::from_icon_name("go-next-symbolic"));
-        let btn = gtk::Button::builder().child(&head).css_classes(["flat", "ov-guests-button"]).tooltip_text(f("{a0} of {a1} guests running", &[("a0", &running), ("a1", &all.len())])).build();
-        let w = win.clone();
-        btn.connect_clicked(move |_| w.select_tab("guests"));
-        body.append(&btn);
-        let g = Group::new(None);
-        let mut sorted = all.clone();
-        sorted.sort_by_key(|g| g.vmid);
-        for guest in sorted.into_iter().take(GUESTS_SHOWN) {
-            g.add(&guest_row(win, guest));
-        }
-        g.root.set_margin_top(0);
-        body.append(&g.root);
+    v.shown_guests.replace(Some(now));
+    clear(&v.guests);
+    if all.is_empty() {
+        return;
     }
+    let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    head.append(&gtk::Label::builder().label(t("Guests")).xalign(0.0).hexpand(true).css_classes(["title-4"]).build());
+    head.append(&gtk::Label::builder().label(f("{a0} / {a1} running", &[("a0", &running), ("a1", &all.len())]).to_uppercase()).css_classes(["status-text", "muted"]).build());
+    head.append(&gtk::Image::from_icon_name("go-next-symbolic"));
+    let btn = gtk::Button::builder().child(&head).css_classes(["flat", "ov-guests-button"]).tooltip_text(f("{a0} of {a1} guests running", &[("a0", &running), ("a1", &all.len())])).build();
+    let w = v.win.clone();
+    btn.connect_clicked(move |_| w.select_tab("guests"));
+    v.guests.append(&btn);
+    let g = Group::new(None);
+    for guest in all.into_iter().take(GUESTS_SHOWN) {
+        g.add(&guest_row(&v.win, guest));
+    }
+    g.root.set_margin_top(0);
+    v.guests.append(&g.root);
 }
 
 fn guest_row(win: &Window, g: &Guest) -> adw::ActionRow {
@@ -163,9 +272,42 @@ fn go_node_on_click(win: &Window, w: &impl IsA<gtk::Widget>) {
     w.add_controller(click);
 }
 
+/// One node on screen.
+struct NodeView {
+    root: gtk::Box,
+    /// What decides which widgets there are ([shape]).
+    shape: String,
+    version: gtk::Label,
+    live: Option<NodeLive>,
+}
+
+/// The parts of a node that move with its load.
+struct NodeLive {
+    ring: CpuRing,
+    history: gtk::Box,
+    memory: StatCard,
+    disk: StatCard,
+    lines: gtk::Label,
+    swap: Option<Meter>,
+    charts: gtk::Box,
+    /// The graph points the two chart boxes show (new ones come once a minute); None: not drawn yet.
+    points: RefCell<Option<Vec<RrdPoint>>>,
+}
+
+/// The number of threads (0: not known).
+fn threads(node: &NodeEntry, status: &NodeStatus) -> i64 {
+    if status.cpus > 0 { status.cpus } else { node.max_cpu as i64 }
+}
+
+/// Everything about a node that decides which widgets its section has. While it stays the same, only
+/// their figures change.
+fn shape(node: &NodeEntry, status: Option<&NodeStatus>, shell: bool) -> String {
+    format!("{:?}", (&node.node, node.is_online(), shell, status.map(|s| (threads(node, s), s.swap_total > 0))))
+}
+
 /// One node: a mono label and the node's name as the headline, the CPU load as the accent hero card,
-/// memory and root disk as two cards, then the rest of the details.
-fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, rrd: &[RrdPoint], disk_warn: u32, mem_warn: u32, shell: bool) -> gtk::Box {
+/// memory and root disk as two cards, then the rest of the details. Its figures come with [NodeView::update].
+fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, shell: bool) -> NodeView {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 10);
     b.add_css_class("ov-node");
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
@@ -177,7 +319,8 @@ fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, rrd
     }
     texts.append(&label);
     texts.append(&gtk::Label::builder().label(&node.node).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ov-display"]).build());
-    texts.append(&gtk::Label::builder().label(version_line(status, node)).xalign(0.0).wrap(true).css_classes(["data", "muted"]).build());
+    let version = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["data", "muted"]).build();
+    texts.append(&version);
     head.append(&texts);
     if shell {
         let sb = gtk::Button::builder().icon_name("utilities-terminal-symbolic").tooltip_text(t("Shell")).css_classes(["square-button"]).valign(gtk::Align::End).build();
@@ -187,27 +330,128 @@ fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, rrd
     }
     go_node_on_click(win, &texts);
     b.append(&head);
-    if let Some(st) = status {
-        node_details(win, &b, node, st, rrd, disk_warn, mem_warn);
+    let live = status.map(|st| node_details(win, &b, node, st));
+    NodeView { root: b, shape: shape(node, status, shell), version, live }
+}
+
+impl NodeView {
+    fn update(&self, node: &NodeEntry, status: Option<&NodeStatus>, rrd: &[RrdPoint], disk_warn: u32, mem_warn: u32) {
+        set_text(&self.version, &version_line(status, node));
+        let (Some(l), Some(st)) = (&self.live, status) else { return };
+        l.ring.set(st.cpu);
+        l.memory.set(st.mem_used, st.mem_total, st.mem_fraction(), mem_warn);
+        l.disk.set(st.root_used, st.root_total, st.root_fraction(), disk_warn);
+        let mut lines = vec![];
+        if !st.kernel.is_empty() {
+            lines.push(f("Kernel {a0}", &[("a0", &st.kernel)]));
+        }
+        lines.push(f("IO delay {a0}%", &[("a0", &fmt::one(st.io_wait * 100.0))]));
+        lines.push(f("Load {a0}", &[("a0", &st.load_avg.iter().map(|v| fmt::two(*v)).collect::<Vec<_>>().join("  "))]));
+        set_text(&l.lines, &lines.join("\n"));
+        if let Some(m) = &l.swap {
+            m.set(&f("{a0} of {a1}", &[("a0", &fmt::bytes(st.swap_used)), ("a1", &fmt::bytes(st.swap_total))]), st.swap_fraction());
+        }
+        if l.points.borrow().as_deref() != Some(rrd) {
+            l.points.replace(Some(rrd.to_vec()));
+            l.draw_history(rrd);
+        }
     }
-    b
+}
+
+impl NodeLive {
+    fn draw_history(&self, rrd: &[RrdPoint]) {
+        clear(&self.history);
+        clear(&self.charts);
+        let history: Vec<Option<f64>> = rrd[rrd.len().saturating_sub(24)..].iter().map(|p| p.v("cpu")).collect();
+        let bars = history.iter().filter(|v| v.is_some()).count() >= 2;
+        if bars {
+            self.history.append(&cpu_bars(history));
+        }
+        // (An empty box would still take the space between two parts.)
+        self.history.set_visible(bars);
+        self.charts.set_visible(rrd.len() >= 2);
+        if rrd.len() < 2 {
+            return;
+        }
+        self.charts.append(&parts::sparkline(t("CPU, last hour"), vec![Series { label: t("Usage").into(), values: col(rrd, "cpu", 100.0) }], |v| format!("{}%", v as i64), Some(100.0)));
+        let top = rrd.iter().filter_map(|p| p.v("memtotal")).fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.max(v))));
+        self.charts.append(&parts::sparkline(t("Memory, last hour"), vec![Series { label: t("Used").into(), values: col(rrd, "memused", 1.0) }], |v| fmt::bytes(v as i64), top));
+        self.charts.append(&parts::sparkline(
+            t("Network, last hour"),
+            vec![Series { label: t("In").into(), values: col(rrd, "netin", 1.0) }, Series { label: t("Out").into(), values: col(rrd, "netout", 1.0) }],
+            |v| f("{a0}/s", &[("a0", &fmt::bytes(v as i64))]),
+            None,
+        ));
+    }
 }
 
 /// The CPU load as the Pulse hero ring (CtrlHeroRing): one ring showing the load in the accent, a sweep
 /// from the accent to a lighter tint and back, over a soft glow, with the number inside. 236 by 236 with
-/// an 18 wide stroke, filling up over 0.9 s.
-fn cpu_ring(node: &str, fraction: f64) -> gtk::Overlay {
+/// an 18 wide stroke, filling up over 0.9 s the first time.
+struct CpuRing {
+    root: gtk::Overlay,
+    area: gtk::DrawingArea,
+    /// The part that is lit now, on its way to `target`.
+    shown: Rc<Cell<f64>>,
+    target: Cell<f64>,
+    /// Counts the moves: an older one stops when a newer load comes in.
+    run: Rc<Cell<u32>>,
+    node: String,
+    number: gtk::Label,
+}
+
+thread_local! {
+    /// Where each node's ring stood: one that is built again (another language, new rights) goes on from
+    /// there instead of filling up from nothing.
+    static RING_SHOWN: RefCell<std::collections::HashMap<String, f64>> = Default::default();
+}
+
+impl CpuRing {
+    fn set(&self, fraction: f64) {
+        let number = format!("{}<span size=\"21pt\" letter_spacing=\"0\">%</span>", fmt::percent(fraction));
+        if self.number.label() != number {
+            self.number.set_markup(&number);
+        }
+        let (from, target) = (self.shown.get(), fraction.clamp(0.0, 1.0));
+        if (target - self.target.replace(target)).abs() < 0.0005 {
+            return;
+        }
+        RING_SHOWN.with(|l| l.borrow_mut().insert(self.node.clone(), target));
+        self.run.set(self.run.get().wrapping_add(1));
+        let (mine, run, shown, area) = (self.run.get(), self.run.clone(), self.shown.clone(), self.area.downgrade());
+        // One step of the move; false when it is over (done, a newer load, or the ring is gone).
+        let go = move |p: f64| {
+            let Some(a) = area.upgrade() else { return false };
+            if run.get() != mine {
+                return false;
+            }
+            shown.set(from + (target - from) * (1.0 - (1.0 - p).powi(3)));
+            a.queue_draw();
+            p < 1.0
+        };
+        // A new load comes in every 5 s: moving there at every frame kept the screen drawing for a fifth
+        // of the time, so a small move is drawn at once and a bigger one takes six steps.
+        if from <= 0.0 {
+            let begin = std::time::Instant::now();
+            self.area.add_tick_callback(move |_, _| if go((begin.elapsed().as_secs_f64() / 0.9).min(1.0)) { glib::ControlFlow::Continue } else { glib::ControlFlow::Break });
+        } else if (target - from).abs() < 0.08 || !self.area.is_mapped() {
+            go(1.0);
+        } else {
+            let step = Cell::new(0u32);
+            glib::timeout_add_local(std::time::Duration::from_millis(70), move || {
+                step.set(step.get() + 1);
+                if go(step.get() as f64 / 6.0) { glib::ControlFlow::Continue } else { glib::ControlFlow::Break }
+            });
+        }
+    }
+}
+
+fn cpu_ring(node: &str) -> CpuRing {
     const SIZE: i32 = 236;
     const STROKE: f64 = 18.0;
     let area = gtk::DrawingArea::builder().content_width(SIZE).content_height(SIZE).halign(gtk::Align::Center).build();
-    let target = fraction.clamp(0.0, 1.0);
-    // The overview is built again on every refresh (5 s): the ring moves on from where it was, as
-    // Compose's animateFloatAsState does, instead of filling up from nothing each time.
-    thread_local! {
-        static LAST: std::cell::RefCell<std::collections::HashMap<String, f64>> = Default::default();
-    }
-    let from = LAST.with(|l| l.borrow_mut().insert(node.to_string(), target)).unwrap_or(0.0);
-    let shown = std::rc::Rc::new(std::cell::Cell::new(from));
+    let from = RING_SHOWN.with(|l| l.borrow().get(node).copied()).unwrap_or(0.0);
+    let shown = Rc::new(Cell::new(from));
     let sh = shown.clone();
     let sg = shown.clone();
     area.set_draw_func(move |_, cr, w, h| {
@@ -240,18 +484,6 @@ fn cpu_ring(node: &str, fraction: f64) -> gtk::Overlay {
             let _ = cr.stroke();
         }
     });
-    // Fills up like the Android ring (tween 900 ms).
-    if (target - from).abs() > f64::EPSILON {
-        let a2 = area.clone();
-        let begin = std::time::Instant::now();
-        area.add_tick_callback(move |_, _| {
-            let p = (begin.elapsed().as_secs_f64() / 0.9).min(1.0);
-            let eased = 1.0 - (1.0 - p).powi(3);
-            shown.set(from + (target - from) * eased);
-            a2.queue_draw();
-            if p >= 1.0 { glib::ControlFlow::Break } else { glib::ControlFlow::Continue }
-        });
-    }
     let o = gtk::Overlay::new();
     // The glow (CtrlHeroRing): the lit arc at 55% (35% in light mode) under the ring, blurred 14 like
     // Compose's blur(14.dp) (glow.rs).
@@ -276,13 +508,12 @@ fn cpu_ring(node: &str, fraction: f64) -> gtk::Overlay {
     inner.set_valign(gtk::Align::Center);
     inner.set_halign(gtk::Align::Center);
     let num = gtk::Label::new(None);
-    num.set_markup(&format!("{}<span size=\"21pt\" letter_spacing=\"0\">%</span>", fmt::percent(fraction)));
     num.add_css_class("big-number");
     inner.append(&num);
     inner.append(&gtk::Label::builder().label(t("CPU load")).css_classes(["muted"]).build());
     o.add_overlay(&inner);
     o.set_halign(gtk::Align::Center);
-    o
+    CpuRing { root: o, area, shown, target: Cell::new(from), run: Default::default(), node: node.to_string(), number: num }
 }
 
 /// The CPU history as small bars on the hero card; the latest few are drawn solid.
@@ -316,111 +547,136 @@ fn cpu_bars(values: Vec<Option<f64>>) -> gtk::DrawingArea {
     a
 }
 
-fn stat_card(label: &str, used: i64, total: i64, fraction: Option<f64>, warn: u32) -> gtk::Box {
+struct StatCard {
+    root: gtk::Box,
+    value: gtk::Label,
+    bar: gtk::ProgressBar,
+}
+
+fn stat_card(label: &str) -> StatCard {
     let c = gtk::Box::new(gtk::Orientation::Vertical, 10);
     c.add_css_class("ctrl-card");
     c.set_hexpand(true);
     c.append(&widgets::label(label));
-    let v = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["ov-readout"]).build();
-    // Both amounts kept whole, with the one place to wrap before the slash ("40.0 GiB", then
-    // "/ 64.0 GiB" below), never "40.0" / "GiB" or "GiB" alone: no-break spaces inside the amounts, and a
-    // zero-width space before the slash, since line breaking never breaks before a slash otherwise.
-    let nb = |s: String| s.replace(' ', "\u{a0}");
-    v.set_markup(&format!("{}<span size=\"60%\" alpha=\"60%\"> \u{200b}/\u{a0}{}</span>", glib::markup_escape_text(&nb(fmt::bytes(used))), glib::markup_escape_text(&nb(fmt::bytes(total)))));
-    c.append(&v);
-    let bar = parts::usage_bar(fraction, warn);
+    let value = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["ov-readout"]).build();
+    c.append(&value);
+    let bar = parts::usage_bar(None, 101);
     bar.add_css_class("plain");
     c.append(&bar);
-    c
+    StatCard { root: c, value, bar }
 }
 
-fn meter(label: &str, value: &str, fraction: Option<f64>) -> gtk::Box {
+impl StatCard {
+    fn set(&self, used: i64, total: i64, fraction: Option<f64>, warn: u32) {
+        // Both amounts kept whole, with the one place to wrap before the slash ("40.0 GiB", then
+        // "/ 64.0 GiB" below), never "40.0" / "GiB" or "GiB" alone: no-break spaces inside the amounts, and a
+        // zero-width space before the slash, since line breaking never breaks before a slash otherwise.
+        let nb = |s: String| s.replace(' ', "\u{a0}");
+        let text = format!("{}<span size=\"60%\" alpha=\"60%\"> \u{200b}/\u{a0}{}</span>", glib::markup_escape_text(&nb(fmt::bytes(used))), glib::markup_escape_text(&nb(fmt::bytes(total))));
+        if self.value.label() != text {
+            self.value.set_markup(&text);
+        }
+        parts::set_usage_bar(&self.bar, fraction, warn);
+    }
+}
+
+struct Meter {
+    root: gtk::Box,
+    value: gtk::Label,
+    percent: gtk::Label,
+    bar: gtk::ProgressBar,
+}
+
+fn meter(label: &str) -> Meter {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 6);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    row.append(&gtk::Label::builder().label(value).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["data", "muted"]).build());
-    if let Some(fr) = fraction {
-        row.append(&gtk::Label::builder().label(f("{a0}%", &[("a0", &fmt::percent(fr))])).css_classes(["data", "strong"]).build());
-    }
+    let value = gtk::Label::builder().wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["data", "muted"]).build();
+    row.append(&value);
+    let percent = gtk::Label::builder().css_classes(["data", "strong"]).build();
+    row.append(&percent);
     b.append(&row);
-    let bar = parts::usage_bar(fraction, 101);
+    let bar = parts::usage_bar(None, 101);
     bar.add_css_class("plain");
     b.append(&bar);
-    b
+    Meter { root: b, value, percent, bar }
+}
+
+impl Meter {
+    fn set(&self, value: &str, fraction: Option<f64>) {
+        set_text(&self.value, value);
+        self.percent.set_visible(fraction.is_some());
+        set_text(&self.percent, &fraction.map(|fr| f("{a0}%", &[("a0", &fmt::percent(fr))])).unwrap_or_default());
+        parts::set_usage_bar(&self.bar, fraction, 101);
+    }
 }
 
 fn col(rrd: &[RrdPoint], key: &str, scale: f64) -> Vec<Option<f64>> {
     rrd.iter().map(|p| p.v(key).map(|v| v * scale)).collect()
 }
 
-fn node_details(win: &Window, b: &gtk::Box, node: &NodeEntry, st: &NodeStatus, rrd: &[RrdPoint], disk_warn: u32, mem_warn: u32) {
-    let cpus = if st.cpus > 0 { st.cpus } else { node.max_cpu as i64 };
+fn node_details(win: &Window, b: &gtk::Box, node: &NodeEntry, st: &NodeStatus) -> NodeLive {
     // CtrlHeroCard: no box; the ring, the thread count under it, then the load history.
     let hero = gtk::Box::new(gtk::Orientation::Vertical, 14);
     hero.add_css_class("hero-card");
     let top = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    top.append(&cpu_ring(&node.node, st.cpu));
+    let ring = cpu_ring(&node.node);
+    top.append(&ring.root);
+    let cpus = threads(node, st);
     if cpus > 0 {
         let l = gtk::Label::builder().label(f("{a0} threads", &[("a0", &cpus)])).css_classes(["muted"]).build();
         l.set_margin_top(8);
         top.append(&l);
     }
     hero.append(&top);
-    let history: Vec<Option<f64>> = rrd[rrd.len().saturating_sub(24)..].iter().map(|p| p.v("cpu")).collect();
-    if history.iter().filter(|v| v.is_some()).count() >= 2 {
-        hero.append(&cpu_bars(history));
-    }
+    let history = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    hero.append(&history);
     go_node_on_click(win, &hero);
     b.append(&hero);
     let cards = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     cards.set_homogeneous(true);
-    cards.append(&stat_card(t("Memory"), st.mem_used, st.mem_total, st.mem_fraction(), mem_warn));
-    cards.append(&stat_card(t("Root disk"), st.root_used, st.root_total, st.root_fraction(), disk_warn));
+    let (memory, disk) = (stat_card(t("Memory")), stat_card(t("Root disk")));
+    cards.append(&memory.root);
+    cards.append(&disk.root);
     b.append(&cards);
     let det = gtk::Box::new(gtk::Orientation::Vertical, 10);
     det.add_css_class("ctrl-card");
     det.append(&widgets::label(t("Details")));
-    let mut lines = vec![];
-    if !st.kernel.is_empty() {
-        lines.push(f("Kernel {a0}", &[("a0", &st.kernel)]));
+    let lines = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["data", "muted"]).build();
+    det.append(&lines);
+    let swap = (st.swap_total > 0).then(|| meter(t("Swap")));
+    if let Some(m) = &swap {
+        det.append(&m.root);
     }
-    lines.push(f("IO delay {a0}%", &[("a0", &fmt::one(st.io_wait * 100.0))]));
-    lines.push(f("Load {a0}", &[("a0", &st.load_avg.iter().map(|v| fmt::two(*v)).collect::<Vec<_>>().join("  "))]));
-    det.append(&gtk::Label::builder().label(lines.join("\n")).xalign(0.0).wrap(true).css_classes(["data", "muted"]).build());
-    if st.swap_total > 0 {
-        det.append(&meter(t("Swap"), &f("{a0} of {a1}", &[("a0", &fmt::bytes(st.swap_used)), ("a1", &fmt::bytes(st.swap_total))]), st.swap_fraction()));
-    }
-    if rrd.len() >= 2 {
-        det.append(&parts::sparkline(t("CPU, last hour"), vec![Series { label: t("Usage").into(), values: col(rrd, "cpu", 100.0) }], |v| format!("{}%", v as i64), Some(100.0)));
-        let top = rrd.iter().filter_map(|p| p.v("memtotal")).fold(None, |m: Option<f64>, v| Some(m.map_or(v, |m| m.max(v))));
-        det.append(&parts::sparkline(t("Memory, last hour"), vec![Series { label: t("Used").into(), values: col(rrd, "memused", 1.0) }], |v| fmt::bytes(v as i64), top));
-        det.append(&parts::sparkline(
-            t("Network, last hour"),
-            vec![Series { label: t("In").into(), values: col(rrd, "netin", 1.0) }, Series { label: t("Out").into(), values: col(rrd, "netout", 1.0) }],
-            |v| f("{a0}/s", &[("a0", &fmt::bytes(v as i64))]),
-            None,
-        ));
-    }
+    let charts = gtk::Box::new(gtk::Orientation::Vertical, 10);
+    det.append(&charts);
     go_node_on_click(win, &det);
     b.append(&det);
+    NodeLive { ring, history, memory, disk, lines, swap, charts, points: RefCell::new(None) }
 }
 
 // ---------------------------------------------------------------- attention
 
+#[derive(Clone, Debug)]
 enum Target {
-    Guest(Guest),
+    /// Its node, kind and number.
+    Guest(String, crate::api::resources::GuestType, i64),
     Tab(&'static str),
+}
+
+fn guest_target(g: &Guest) -> Target {
+    Target::Guest(g.node.clone(), g.kind, g.vmid)
 }
 
 fn target(item: &Attention) -> Target {
     match item {
-        Attention::GuestDisk(g, ..) | Attention::StoppedOnBoot(g) => Target::Guest(g.clone()),
+        Attention::GuestDisk(g, ..) | Attention::StoppedOnBoot(g) => guest_target(g),
         Attention::NodeMemory(..) | Attention::NodeRootDisk(..) | Attention::NodeOffline(_) | Attention::Subscription(..) | Attention::Updates(..) | Attention::HaProblem(_) => Target::Tab("node"),
         Attention::FailedTasks(_) | Attention::BackupFailed(_) => Target::Tab("tasks"),
         Attention::StorageFull(..) | Attention::StorageUnavailable(_) => Target::Tab("storage"),
         Attention::BackupOld(g, _) | Attention::NotBackedUp(g) => {
             if g.len() == 1 {
-                Target::Guest(g[0].clone())
+                guest_target(&g[0])
             } else {
                 Target::Tab("guests")
             }
@@ -525,12 +781,29 @@ fn severity_icon(s: Severity) -> gtk::Image {
     let i = gtk::Image::from_icon_name(icon);
     i.add_css_class(css);
     i.set_tooltip_text(Some(label));
+    // Beside the title's first line, also when the row has two or three lines.
     i.set_valign(gtk::Align::Start);
+    i.set_margin_top(12);
     i
 }
 
+/// One line of the attention list as it reads: the list is built again only when one of them changed.
+#[derive(Debug)]
+struct Row {
+    title: String,
+    detail: Option<String>,
+    severity: Severity,
+    target: Target,
+}
+
+impl Row {
+    fn new(item: &Attention) -> Row {
+        Row { title: title(item), detail: detail(item), severity: item.severity(), target: target(item) }
+    }
+}
+
 /// The attention list. Critical first; collapsed to five with "Show all".
-fn attention_card(win: &Window, items: &[Attention], server: &str, expanded: &Rc<Cell<bool>>, banner: &gtk::Box, body: &gtk::Box) -> gtk::Box {
+fn attention_card(v: &Rc<View>, items: Vec<Row>, server: &str) -> gtk::Box {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let title_l = widgets::label(t("Needs attention"));
     title_l.add_css_class("group-title");
@@ -545,33 +818,55 @@ fn attention_card(win: &Window, items: &[Attention], server: &str, expanded: &Rc
         list.append(&r);
         return root;
     }
-    let shown = if expanded.get() { items.len() } else { items.len().min(COLLAPSED_COUNT) };
-    for item in &items[..shown] {
-        let r = adw::ActionRow::builder().title(glib::markup_escape_text(&title(item))).title_lines(2).activatable(true).build();
-        if let Some(d) = detail(item) {
-            r.set_subtitle(&glib::markup_escape_text(&d));
+    let total = items.len();
+    let shown = if v.expanded.get() { total } else { total.min(COLLAPSED_COUNT) };
+    for item in items.into_iter().take(shown) {
+        let r = adw::ActionRow::builder().title(glib::markup_escape_text(&item.title)).title_lines(2).activatable(true).build();
+        if let Some(d) = &item.detail {
+            r.set_subtitle(&glib::markup_escape_text(d));
             r.set_subtitle_lines(3);
         }
-        r.add_prefix(&severity_icon(item.severity()));
+        r.add_prefix(&severity_icon(item.severity));
         r.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
-        let w = win.clone();
-        let tgt = target(item);
+        let (w, tgt) = (v.win.clone(), item.target);
         r.connect_activated(move |_| match &tgt {
-            Target::Guest(g) => crate::ui::guests::open_guest(&w, &g.node, g.kind, g.vmid),
+            Target::Guest(node, kind, vmid) => crate::ui::guests::open_guest(&w, node, *kind, *vmid),
             Target::Tab(name) => w.select_tab(name),
         });
         list.append(&r);
     }
-    if items.len() > COLLAPSED_COUNT {
-        let label = if expanded.get() { t("Show less").to_string() } else { f("Show all {a0}", &[("a0", &items.len())]) };
+    if total > COLLAPSED_COUNT {
+        let label = if v.expanded.get() { t("Show less").to_string() } else { f("Show all {a0}", &[("a0", &total)]) };
         let b = gtk::Button::builder().label(label).css_classes(["flat"]).halign(gtk::Align::Start).margin_start(40).build();
-        let (e, w, ban, bod) = (expanded.clone(), win.clone(), banner.clone(), body.clone());
+        let v2 = v.clone();
         b.connect_clicked(move |_| {
-            e.set(!e.get());
-            render(&w, &ban, &bod, &e);
+            v2.expanded.set(!v2.expanded.get());
+            render(&v2);
         });
         let row = gtk::ListBoxRow::builder().child(&b).activatable(false).build();
         list.append(&row);
     }
     root
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(name: &str, status: &str) -> NodeEntry {
+        NodeEntry { node: name.into(), status: status.into(), max_cpu: 16.0, ..Default::default() }
+    }
+
+    #[test]
+    fn figures_keep_the_shape_and_a_change_of_state_does_not() {
+        let n = node("pve", "online");
+        let a = NodeStatus { cpu: 0.12, cpus: 16, mem_used: 40, swap_total: 8, uptime: 100, ..Default::default() };
+        let b = NodeStatus { cpu: 0.52, mem_used: 44, uptime: 105, ..a.clone() };
+        assert_eq!(shape(&n, Some(&a), true), shape(&n, Some(&b), true));
+        // The number of threads falls back to the node list's.
+        assert_eq!(shape(&n, Some(&a), true), shape(&n, Some(&NodeStatus { cpus: 0, ..a.clone() }), true));
+        for other in [shape(&node("pve", "offline"), Some(&a), true), shape(&node("pve2", "online"), Some(&a), true), shape(&n, None, true), shape(&n, Some(&a), false), shape(&n, Some(&NodeStatus { swap_total: 0, ..a.clone() }), true)] {
+            assert_ne!(shape(&n, Some(&a), true), other);
+        }
+    }
 }
