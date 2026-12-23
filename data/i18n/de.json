@@ -81,7 +81,6 @@
 "At least 2 characters": "Mindestens 2 Zeichen",
 "At least 5 characters. It's sent to Proxmox once and never saved in ProxCtrl.": "Mindestens 5 Zeichen. Es wird einmal an Proxmox gesendet und nie in ProxCtrl gespeichert.",
 "At least {a0} digits, different from your phone's PIN.": "Mindestens {a0} Ziffern, anders als die PIN deines Handys.",
-"At least {a0} digits, different from your phone's PIN. If you forget it, the only way back in is to remove your servers and add them again.": "Mindestens {a0} Ziffern, anders als die PIN deines Handys. Wenn du sie vergisst, kommst du nur wieder rein, indem du deine Server entfernst und neu hinzufügst.",
 "At least {a0} digits, separate from your phone's PIN": "Mindestens {a0} Ziffern, unabhängig von der PIN deines Handys",
 "At most 40 characters": "Höchstens 40 Zeichen",
 "At most once a day (needs Sys.Modify on the node)": "Höchstens einmal am Tag (braucht Sys.Modify auf der Node)",
@@ -763,7 +762,6 @@
 "Remove": "Entfernen",
 "Remove from jobs": "Aus Jobs entfernen",
 "Remove server": "Server entfernen",
-"Remove servers and reset": "Server entfernen und zurücksetzen",
 "Remove tag": "Tag entfernen",
 "Remove {a0}?": "{a0} entfernen?",
 "Renew certificate": "Zertifikat erneuern",
@@ -960,7 +958,6 @@
 "That isn't a ProxCtrl settings file.": "Das ist keine ProxCtrl-Einstellungsdatei.",
 "Thaw file systems": "Dateisysteme auftauen",
 "Thawed (normal)": "Aufgetaut (normal)",
-"The PIN can't be recovered, because it can encrypt your server logins. ProxCtrl will remove every server from this phone and turn the app lock off. Nothing changes on your Proxmox servers; add them again to continue. If your phone has a screen lock, you'll confirm with it first.": "Die PIN kann nicht wiederhergestellt werden, weil sie deine Server-Zugangsdaten verschlüsseln kann. ProxCtrl entfernt alle Server von diesem Handy und schaltet die App-Sperre aus. An deinen Proxmox-Servern ändert sich nichts; füge sie neu hinzu, um weiterzumachen. Wenn dein Handy eine Displaysperre hat, bestätigst du zuerst damit.",
 "The PINs didn't match. Start again.": "Die PINs stimmen nicht überein. Fang noch einmal an.",
 "The VM is frozen in memory. Resume continues exactly where it stopped.": "Die VM wird im Arbeitsspeicher eingefroren. „Fortsetzen“ macht genau dort weiter, wo sie angehalten hat.",
 "The VM keeps running while it moves (live migration). Disks on shared storage stay where they are.": "Die VM läuft während des Verschiebens weiter (Live-Migration). Disks auf geteiltem Speicher bleiben, wo sie sind.",
@@ -1396,5 +1393,11 @@
 "This user can't sign in any more, and their API tokens stop working. Nothing is deleted; you can turn the user on again.": "Dieser Benutzer kann sich nicht mehr anmelden, und seine API-Tokens funktionieren nicht mehr. Nichts wird gelöscht; du kannst den Benutzer wieder einschalten.",
 "Remove API token {a0}?": "API-Token {a0} entfernen?",
 "Remove API token {a0}": "API-Token {a0} entfernen",
-"Every app or script that signs in with this token of {a0} stops working at once. A removed token can't be brought back.": "Jede App und jedes Skript, das sich mit diesem Token von {a0} anmeldet, funktioniert sofort nicht mehr. Ein entferntes Token lässt sich nicht wiederherstellen."
+"Every app or script that signs in with this token of {a0} stops working at once. A removed token can't be brought back.": "Jede App und jedes Skript, das sich mit diesem Token von {a0} anmeldet, funktioniert sofort nicht mehr. Ein entferntes Token lässt sich nicht wiederherstellen.",
+"The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, ProxCtrl erases:\n\n• every server with its sign-in\n• the overview and guests kept for offline use\n• notification settings and the push address\n• ProxCtrl's other settings\n\nNothing changes on your Proxmox servers. ProxCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.": "Die PIN lässt sich nicht wiederherstellen. Die App-Sperre kann nur zusammen mit allem verschwinden, was sie schützt. Auf diesem Handy löscht ProxCtrl:\n\n• jeden Server mit seiner Anmeldung\n• die für offline gespeicherte Übersicht und die Gäste\n• die Benachrichtigungseinstellungen und die Push-Adresse\n• die übrigen Einstellungen von ProxCtrl\n\nAuf deinen Proxmox-Servern ändert sich nichts. ProxCtrl startet danach neu, wie frisch installiert. Du bestätigst zuerst mit dem Passwort deines Handys.",
+"This can't be undone. ProxCtrl starts again, as if it was just installed.": "Das lässt sich nicht rückgängig machen. ProxCtrl startet neu, wie frisch installiert.",
+"Erase it for good?": "Endgültig löschen?",
+"Erase everything": "Alles löschen",
+"At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in ProxCtrl.": "Mindestens {a0} Ziffern, anders als die PIN deines Handys. Vergisst du sie, geht es nur weiter, wenn du alles in ProxCtrl löschst.",
+"Something went wrong": "Etwas ist schiefgelaufen"
 }

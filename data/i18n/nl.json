@@ -81,7 +81,6 @@
 "At least 2 characters": "Minstens 2 tekens",
 "At least 5 characters. It's sent to Proxmox once and never saved in ProxCtrl.": "Minstens 5 tekens. Het wordt één keer naar Proxmox gestuurd en nooit bewaard in ProxCtrl.",
 "At least {a0} digits, different from your phone's PIN.": "Minstens {a0} cijfers, verschillend van de pincode van je telefoon.",
-"At least {a0} digits, different from your phone's PIN. If you forget it, the only way back in is to remove your servers and add them again.": "Minstens {a0} cijfers, verschillend van de pincode van je telefoon. Als je ze vergeet, kom je alleen opnieuw binnen door je servers te verwijderen en opnieuw toe te voegen.",
 "At least {a0} digits, separate from your phone's PIN": "Minstens {a0} cijfers, los van de pincode van je telefoon",
 "At most 40 characters": "Hoogstens 40 tekens",
 "At most once a day (needs Sys.Modify on the node)": "Hoogstens één keer per dag (vereist Sys.Modify op de node)",
@@ -763,7 +762,6 @@
 "Remove": "Verwijderen",
 "Remove from jobs": "Uit taken halen",
 "Remove server": "Server verwijderen",
-"Remove servers and reset": "Servers verwijderen en resetten",
 "Remove tag": "Tag verwijderen",
 "Remove {a0}?": "{a0} verwijderen?",
 "Renew certificate": "Certificaat vernieuwen",
@@ -960,7 +958,6 @@
 "That isn't a ProxCtrl settings file.": "Dat is geen instellingenbestand van ProxCtrl.",
 "Thaw file systems": "Bestandssystemen ontdooien",
 "Thawed (normal)": "Ontdooid (normaal)",
-"The PIN can't be recovered, because it can encrypt your server logins. ProxCtrl will remove every server from this phone and turn the app lock off. Nothing changes on your Proxmox servers; add them again to continue. If your phone has a screen lock, you'll confirm with it first.": "De pincode kan niet hersteld worden, omdat ze je serveraanmeldingen kan versleutelen. ProxCtrl verwijdert elke server van deze telefoon en zet de app-vergrendeling uit. Op je Proxmox-servers verandert er niets; voeg ze opnieuw toe om verder te gaan. Heeft je telefoon een schermvergrendeling, dan bevestig je eerst daarmee.",
 "The PINs didn't match. Start again.": "De pincodes kwamen niet overeen. Begin opnieuw.",
 "The VM is frozen in memory. Resume continues exactly where it stopped.": "De VM wordt bevroren in het geheugen. Hervatten gaat verder precies waar hij gestopt is.",
 "The VM keeps running while it moves (live migration). Disks on shared storage stay where they are.": "De VM blijft draaien terwijl ze verhuist (live migratie). Schijven op gedeelde opslag blijven waar ze zijn.",
@@ -1396,5 +1393,11 @@
 "This user can't sign in any more, and their API tokens stop working. Nothing is deleted; you can turn the user on again.": "Deze gebruiker kan niet meer inloggen, en de API-tokens werken niet meer. Er wordt niets verwijderd; je kunt de gebruiker weer inschakelen.",
 "Remove API token {a0}?": "API-token {a0} verwijderen?",
 "Remove API token {a0}": "API-token {a0} verwijderen",
-"Every app or script that signs in with this token of {a0} stops working at once. A removed token can't be brought back.": "Elke app of elk script dat met dit token van {a0} inlogt, stopt meteen met werken. Een verwijderd token kan niet teruggehaald worden."
+"Every app or script that signs in with this token of {a0} stops working at once. A removed token can't be brought back.": "Elke app of elk script dat met dit token van {a0} inlogt, stopt meteen met werken. Een verwijderd token kan niet teruggehaald worden.",
+"The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, ProxCtrl erases:\n\n• every server with its sign-in\n• the overview and guests kept for offline use\n• notification settings and the push address\n• ProxCtrl's other settings\n\nNothing changes on your Proxmox servers. ProxCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.": "De pincode kan niet worden hersteld. De app-vergrendeling kan alleen weg samen met alles wat ze beschermt. Op deze telefoon wist ProxCtrl:\n\n• elke server met zijn aanmelding\n• het overzicht en de gasten die voor offline gebruik bewaard zijn\n• de instellingen voor meldingen en het pushadres\n• de andere instellingen van ProxCtrl\n\nEr verandert niets op je Proxmox-servers. Daarna start ProxCtrl opnieuw, alsof het net geïnstalleerd is. Je bevestigt eerst met het wachtwoord van je telefoon.",
+"This can't be undone. ProxCtrl starts again, as if it was just installed.": "Dit kan niet ongedaan gemaakt worden. ProxCtrl start opnieuw, alsof het net geïnstalleerd is.",
+"Erase it for good?": "Definitief wissen?",
+"Erase everything": "Alles wissen",
+"At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in ProxCtrl.": "Minstens {a0} cijfers, verschillend van de pincode van je telefoon. Vergeet je ze, dan kun je alleen verder door alles in ProxCtrl te wissen.",
+"Something went wrong": "Er ging iets mis"
 }

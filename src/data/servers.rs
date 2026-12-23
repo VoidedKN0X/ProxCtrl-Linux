@@ -418,21 +418,6 @@ fn reseal(seal: bool) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Removes every server and its secrets ("Forgot PIN?").
-pub fn remove_all() {
-    {
-        let _g = FILE_LOCK.lock();
-        let _ = std::fs::remove_file(path());
-        sync_read_only(&[]);
-    }
-    crate::data::cache::forget_all();
-    prefs::update(|p| {
-        p.active_server.clear();
-        p.wol.clear();
-    });
-    after_change(true);
-}
-
 #[cfg(test)]
 mod tests {
     use super::address::normalize;

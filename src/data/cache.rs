@@ -70,9 +70,3 @@ pub fn forget_server(server_id: &str) {
         let _ = std::fs::remove_file(path(kind, server_id));
     }
 }
-
-pub fn forget_all() {
-    for kind in ["guests", "overview", "notify"] {
-        let _ = std::fs::remove_dir_all(prefs::data_dir().join(kind));
-    }
-}

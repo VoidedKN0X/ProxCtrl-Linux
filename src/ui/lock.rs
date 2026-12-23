@@ -236,27 +236,49 @@ fn lockout_text(ms: i64) -> String {
     f("Too many tries. Try again in {a0} s", &[("a0", &((ms + 999) / 1000))])
 }
 
-/// Keeps the message up to date while a wrong-PIN wait runs.
-fn watch_lockout(p: &Rc<Pad>, normal: Rc<dyn Fn() -> String>) {
-    let p = p.clone();
-    let was = Cell::new(false);
-    glib::timeout_add_local(std::time::Duration::from_millis(500), move || {
-        if p.root.root().is_none() && was.get() {
-            return glib::ControlFlow::Break;
-        }
-        if p.root.root().is_some() {
-            was.set(true);
-        }
-        let left = lock::lockout_remaining();
-        if left > 0 {
-            p.set_message(&lockout_text(left), true);
-            p.keys.set_sensitive(false);
-        } else if !p.keys.is_sensitive() {
+/// Shows the wait (true while one runs) or the normal message again.
+fn lockout_tick(p: &Pad, normal: &Rc<dyn Fn() -> String>) -> bool {
+    let left = lock::lockout_remaining();
+    if left > 0 {
+        p.set_message(&lockout_text(left), true);
+        p.keys.set_sensitive(false);
+        true
+    } else {
+        if !p.keys.is_sensitive() {
             p.keys.set_sensitive(true);
             p.set_message(&normal(), false);
         }
-        glib::ControlFlow::Continue
+        false
+    }
+}
+
+/// Keeps the message up to date while a wrong-PIN wait runs.
+fn watch_lockout(p: &Rc<Pad>, normal: Rc<dyn Fn() -> String>) {
+    // A timer only while a wait runs and the pad is on screen (no wake-ups behind a locked, hidden
+    // window); it starts when the pad is shown and when the message changes (a wrong PIN).
+    let running = Rc::new(Cell::new(false));
+    let w = Rc::downgrade(p);
+    let start: Rc<dyn Fn()> = Rc::new(move || {
+        let Some(p) = w.upgrade() else { return };
+        if running.get() || !lockout_tick(&p, &normal) || running.replace(true) {
+            return;
+        }
+        let (w, running, normal) = (w.clone(), running.clone(), normal.clone());
+        glib::timeout_add_local(std::time::Duration::from_millis(500), move || {
+            let go = w.upgrade().is_some_and(|p| p.root.is_mapped() && lockout_tick(&p, &normal));
+            if go {
+                glib::ControlFlow::Continue
+            } else {
+                running.set(false);
+                glib::ControlFlow::Break
+            }
+        });
     });
+    let s = start.clone();
+    p.root.connect_map(move |_| s());
+    let s = start.clone();
+    p.message.connect_label_notify(move |_| s());
+    start();
 }
 
 /// The lock screen over the whole app, until the PIN or a fingerprint unlocks it.
@@ -268,7 +290,11 @@ pub fn lock_screen(win: &Window) {
     let normal: Rc<dyn Fn() -> String> = Rc::new(|| {
         if lock::biometric_enabled() && lock::pin_required() { t("Enter your PIN. It's needed after a restart and every 72 hours.").into() } else { t("Enter your PIN").into() }
     });
-    p.set_message(&normal(), false);
+    if crate::data::reset::failed() {
+        p.set_message(t("Couldn't delete everything, so the app lock stays on. Try again."), true);
+    } else {
+        p.set_message(&normal(), false);
+    }
     p.show_dots(lock::pin_length());
     let checking = Rc::new(Cell::new(false));
     let submit: Rc<dyn Fn()> = {
@@ -373,29 +399,23 @@ fn forgot_pin(win: &Window, p: &Rc<Pad>) {
     crate::ui::widgets::confirm(
         win,
         t("Forgot your PIN?"),
-        Some(t("The PIN can't be recovered, because it can encrypt your server logins. ProxCtrl will remove every server from this phone and turn the app lock off. Nothing changes on your Proxmox servers; add them again to continue. If your phone has a screen lock, you'll confirm with it first.")),
-        t("Remove servers and reset"),
+        Some(t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, ProxCtrl erases:\n\n• every server with its sign-in\n• the overview and guests kept for offline use\n• notification settings and the push address\n• ProxCtrl's other settings\n\nNothing changes on your Proxmox servers. ProxCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.")),
+        t("Continue"),
         true,
         move || {
-            let (win, p) = (win2.clone(), p.clone());
-            rt::spawn_local(async move {
-                // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
-                if !crate::data::guard::phone_password().await {
-                    p.set_message(t("Couldn't show the screen lock prompt"), true);
-                    return;
-                }
-                if crate::data::reset::begin() {
-                    for s in servers::current() {
-                        crate::notify::forget_server(&s.id);
+            let p = p.clone();
+            crate::ui::widgets::confirm(&win2, t("Erase it for good?"), Some(t("This can't be undone. ProxCtrl starts again, as if it was just installed.")), t("Erase everything"), true, move || {
+                let p = p.clone();
+                rt::spawn_local(async move {
+                    // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
+                    if !crate::data::guard::phone_password().await {
+                        p.set_message(t("Couldn't show the screen lock prompt"), true);
+                        return;
                     }
-                }
-                if !crate::data::reset::run() {
-                    p.set_message(t("Couldn't delete everything, so the app lock stays on. Try again."), true);
-                    return;
-                }
-                crate::data::session::changed();
-                SHOWN.with(|s| s.set(false));
-                win.nav().pop_to_tag("home");
+                    // Everything is deleted at the next start, which is now (reset.rs).
+                    crate::data::reset::start();
+                    p.set_message(t("Something went wrong"), true);
+                });
             });
         },
     );
@@ -414,7 +434,7 @@ pub enum Request {
 /// confirm it to turn the lock off. `done` runs after success.
 pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
     let (title, intro) = match req {
-        Request::Enable => (t("Choose an app PIN"), f("At least {a0} digits, different from your phone's PIN. If you forget it, the only way back in is to remove your servers and add them again.", &[("a0", &lock::PIN_MIN)])),
+        Request::Enable => (t("Choose an app PIN"), f("At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in ProxCtrl.", &[("a0", &lock::PIN_MIN)])),
         Request::Change => (t("Change app PIN"), f("At least {a0} digits, different from your phone's PIN.", &[("a0", &lock::PIN_MIN)])),
         Request::Disable => (t("Turn off app lock"), t("Enter your app PIN to turn the lock off.").to_string()),
     };

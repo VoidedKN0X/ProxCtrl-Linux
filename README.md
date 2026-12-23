@@ -94,7 +94,7 @@ Everything ProxCtrl for Android does, on a Linux phone:
   unlock through fprintd, a wait after wrong PINs that survives restarts, "lock again" timing,
   **Confirm changes** before anything changes a server, **Background checks while locked** (off:
   your logins are also encrypted with the PIN while ProxCtrl is locked), and "Forgot PIN?", which asks for the phone's own
-  password and removes your servers before the lock goes off.
+  password and erases everything ProxCtrl keeps here, the lock last.
 - **Ctrl Tonal look**: every screen in deep tones of one colour (soft light ones in light mode),
   worked out from ProxCtrl's yellow or, with **Colour from wallpaper** (on by default), from the
   phone's accent colour; solid rounded cards, the CPU load as a glowing ring, a floating pill tab
