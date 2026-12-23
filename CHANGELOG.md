@@ -4,6 +4,10 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.14 (2026-12-23)
+
+New: users, API tokens and permissions. Turn a user on or off, and remove a token you no longer need.
+
 ## v1.0.13 (2026-12-23)
 
 The overview uses about two thirds less of the processor while you watch it: only the figures that changed are drawn again. It now opens at the top instead of at its first warning, the memory card keeps its height, and the warning signs stand beside their text.

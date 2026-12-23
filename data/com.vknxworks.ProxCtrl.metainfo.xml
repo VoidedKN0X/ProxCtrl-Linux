@@ -60,6 +60,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.14" date="2026-12-23">
+      <description>
+        <p>New: users, API tokens and permissions. Turn a user on or off, and remove a token you no longer need.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.14</url>
+    </release>
     <release version="1.0.13" date="2026-12-23">
       <description>
         <p>The overview uses about two thirds less of the processor while you watch it: only the figures that changed are drawn again. It now opens at the top instead of at its first warning, the memory card keeps its height, and the warning signs stand beside their text.</p>
