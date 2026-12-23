@@ -5,19 +5,46 @@
   <project_license>GPL-3.0-only</project_license>
   <name>ProxCtrl</name>
   <summary>Manage your Proxmox VE server: guests, storage, tasks and the node</summary>
+  <summary xml:lang="nl">Beheer je Proxmox VE-server: gasten, opslag, taken en de node</summary>
+  <summary xml:lang="fr">Gérez votre serveur Proxmox VE : invités, stockage, tâches et nœud</summary>
+  <summary xml:lang="de">Verwalte deinen Proxmox-VE-Server: Gäste, Speicher, Aufgaben und den Knoten</summary>
   <developer id="com.vknxworks">
     <name>VKNXWorks</name>
   </developer>
   <description>
     <p>ProxCtrl manages your Proxmox VE 8 or 9 server. It is the Linux version of ProxCtrl for Android, and its consoles are native too: a terminal for containers and the node shell, and a built-in VNC client for VM screens.</p>
+    <p xml:lang="nl">ProxCtrl beheert je Proxmox VE 8- of 9-server. Het is de Linux-versie van ProxCtrl voor Android, en ook de consoles zijn native: een terminal voor containers en de shell van de node, en een ingebouwde VNC-client voor VM-schermen.</p>
+    <p xml:lang="fr">ProxCtrl gère votre serveur Proxmox VE 8 ou 9. C'est la version Linux de ProxCtrl pour Android, et ses consoles sont natives aussi : un terminal pour les conteneurs et le shell du nœud, et un client VNC intégré pour l'écran des VM.</p>
+    <p xml:lang="de">ProxCtrl verwaltet deinen Server mit Proxmox VE 8 oder 9. Es ist die Linux-Version von ProxCtrl für Android, und auch die Konsolen sind nativ: ein Terminal für Container und die Shell des Knotens und ein eingebauter VNC-Client für VM-Bildschirme.</p>
     <p>Written natively in Rust with GTK 4 and libadwaita for postmarketOS and other Linux phones with Phosh: no Android runtime, no emulation, no web view.</p>
+    <p xml:lang="nl">Rechtstreeks in Rust geschreven met GTK 4 en libadwaita, voor postmarketOS en andere Linux-telefoons met Phosh: geen Android-runtime, geen emulatie, geen webweergave.</p>
+    <p xml:lang="fr">Écrit nativement en Rust avec GTK 4 et libadwaita pour postmarketOS et les autres téléphones Linux avec Phosh : ni environnement Android, ni émulation, ni vue web.</p>
+    <p xml:lang="de">Nativ in Rust mit GTK 4 und libadwaita geschrieben, für postmarketOS und andere Linux-Telefone mit Phosh: keine Android-Laufzeit, keine Emulation, keine Webansicht.</p>
     <ul>
       <li>Overview of nodes, guests and storage</li>
+      <li xml:lang="nl">Overzicht van nodes, gasten en opslag</li>
+      <li xml:lang="fr">Vue d'ensemble des nœuds, invités et stockages</li>
+      <li xml:lang="de">Übersicht über Knoten, Gäste und Speicher</li>
       <li>Create, start, stop and manage virtual machines and containers</li>
+      <li xml:lang="nl">Virtuele machines en containers maken, starten, stoppen en beheren</li>
+      <li xml:lang="fr">Création, démarrage, arrêt et gestion des machines virtuelles et conteneurs</li>
+      <li xml:lang="de">Virtuelle Maschinen und Container erstellen, starten, stoppen und verwalten</li>
       <li>Snapshots, backups and firewall rules</li>
+      <li xml:lang="nl">Snapshots, back-ups en firewallregels</li>
+      <li xml:lang="fr">Instantanés, sauvegardes et règles de pare-feu</li>
+      <li xml:lang="de">Snapshots, Sicherungen und Firewall-Regeln</li>
       <li>Native consoles for containers, VMs and the node</li>
+      <li xml:lang="nl">Native consoles voor containers, VM's en de node</li>
+      <li xml:lang="fr">Consoles natives pour les conteneurs, les VM et le nœud</li>
+      <li xml:lang="de">Native Konsolen für Container, VMs und den Knoten</li>
       <li>Tasks, clusters and notifications</li>
+      <li xml:lang="nl">Taken, clusters en meldingen</li>
+      <li xml:lang="fr">Tâches, clusters et notifications</li>
+      <li xml:lang="de">Aufgaben, Cluster und Benachrichtigungen</li>
       <li>Several servers, and works offline with the last data</li>
+      <li xml:lang="nl">Meerdere servers, en werkt offline met de laatste gegevens</li>
+      <li xml:lang="fr">Plusieurs serveurs, et fonctionne hors ligne avec les dernières données</li>
+      <li xml:lang="de">Mehrere Server, und funktioniert offline mit den letzten Daten</li>
     </ul>
   </description>
   <launchable type="desktop-id">com.vknxworks.ProxCtrl.desktop</launchable>

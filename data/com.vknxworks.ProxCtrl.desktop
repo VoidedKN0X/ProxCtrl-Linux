@@ -2,7 +2,13 @@
 Type=Application
 Name=ProxCtrl
 GenericName=Proxmox VE manager
+GenericName[nl]=Beheer van Proxmox VE
+GenericName[fr]=Gestionnaire Proxmox VE
+GenericName[de]=Proxmox-VE-Verwaltung
 Comment=Manage your Proxmox VE server: guests, storage, tasks and the node
+Comment[nl]=Beheer je Proxmox VE-server: gasten, opslag, taken en de node
+Comment[fr]=Gérez votre serveur Proxmox VE : invités, stockage, tâches et nœud
+Comment[de]=Verwalte deinen Proxmox-VE-Server: Gäste, Speicher, Aufgaben und den Knoten
 Exec=proxctrl %U
 Icon=com.vknxworks.ProxCtrl
 Terminal=false
