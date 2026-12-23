@@ -4,6 +4,10 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.12 (2026-12-23)
+
+"Forgot PIN?" erases your servers and kept data before the lock comes off, and finishes at the next start if it was interrupted. At large text in German and French the tabs no longer run off the screen, and the power buttons show their whole names. Taps during a refresh are no longer lost, and the texts say correctly where the keys are kept on Linux.
+
 ## v1.0.11 (2026-12-22)
 
 a node's system log with a filter, problems only and following along; the datacenter's and the nodes' own firewall (on or off, rules, security groups, IP sets, aliases); resource pools as a filter on Guests. The page of a running task needs a third of the processor time it did, and its log stays where you scrolled to.
