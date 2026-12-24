@@ -1399,5 +1399,8 @@
 "Erase it for good?": "Endgültig löschen?",
 "Erase everything": "Alles löschen",
 "At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in ProxCtrl.": "Mindestens {a0} Ziffern, anders als die PIN deines Handys. Vergisst du sie, geht es nur weiter, wenn du alles in ProxCtrl löschst.",
-"Something went wrong": "Etwas ist schiefgelaufen"
+"Something went wrong": "Etwas ist schiefgelaufen",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher ist die Sperre noch an. Versuche es erneut.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Was dieses Telefon zum Prüfen deiner PIN aufbewahrt hat, ist weg, daher kann keine PIN mehr geprüft werden. Deine PIN ist nicht falsch. Mit „PIN vergessen?“ fängst du neu an.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher konnte die PIN nicht geprüft werden. Versuche es erneut."
 }

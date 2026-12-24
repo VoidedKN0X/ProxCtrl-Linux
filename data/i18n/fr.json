@@ -1399,5 +1399,8 @@
 "Erase it for good?": "Effacer définitivement ?",
 "Erase everything": "Tout effacer",
 "At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in ProxCtrl.": "Au moins {a0} chiffres, différent du code PIN de votre téléphone. Si vous l'oubliez, la seule solution est de tout effacer dans ProxCtrl.",
-"Something went wrong": "Une erreur s'est produite"
+"Something went wrong": "Une erreur s'est produite",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le verrouillage est donc toujours actif. Réessayez.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Ce que ce téléphone gardait pour vérifier votre code a disparu : aucun code ne peut plus être vérifié. Votre code n'est pas faux. « Code PIN oublié ? » permet de recommencer.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Le trousseau de clés de ce téléphone n'a pas répondu, le code PIN n'a donc pas pu être vérifié. Réessayez."
 }

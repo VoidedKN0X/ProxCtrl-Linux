@@ -1399,5 +1399,8 @@
 "Erase it for good?": "Definitief wissen?",
 "Erase everything": "Alles wissen",
 "At least {a0} digits, different from your phone's PIN. If you forget it, the only way on is to erase everything in ProxCtrl.": "Minstens {a0} cijfers, verschillend van de pincode van je telefoon. Vergeet je ze, dan kun je alleen verder door alles in ProxCtrl te wissen.",
-"Something went wrong": "Er ging iets mis"
+"Something went wrong": "Er ging iets mis",
+"This phone's keyring didn't answer, so the lock is still on. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus de vergrendeling staat nog aan. Probeer het opnieuw.",
+"What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Wat deze telefoon bewaarde om je pincode mee te controleren is weg, dus geen enkele pincode kan nog worden gecontroleerd. Je pincode is niet fout. Met \"Pincode vergeten?\" begin je opnieuw.",
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "De sleutelbos van deze telefoon antwoordde niet, dus de pincode kon niet worden gecontroleerd. Probeer het opnieuw."
 }

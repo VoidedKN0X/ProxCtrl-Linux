@@ -397,6 +397,10 @@ pub fn unseal_all() -> anyhow::Result<()> {
 fn reseal(seal: bool) -> anyhow::Result<()> {
     let _g = FILE_LOCK.lock();
     let mut f = read_file();
+    // What the keyring can't open now reads as empty: never written back like that, nor taken for unsealed.
+    if keys::find(keys::CREDENTIALS, false).is_err() {
+        anyhow::bail!("{}", t("Couldn't open the keyring to keep your logins safe."));
+    }
     if lock::enabled() && !lock::is_open() && has_sealed(&f) {
         return Err(Locked.into());
     }

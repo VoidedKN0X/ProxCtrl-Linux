@@ -88,7 +88,10 @@ pub fn finish() {
         return;
     }
     test_kill("erased");
-    lock::disable();
+    if !lock::disable() {
+        FAILED.store(true, Ordering::SeqCst);
+        return;
+    }
     test_kill("unlocked");
     let _ = std::fs::remove_file(&marker);
     sync_dir(&dir());
