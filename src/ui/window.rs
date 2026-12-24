@@ -7,6 +7,8 @@ use std::rc::Rc;
 
 use adw::prelude::*;
 
+use crate::i18n::t;
+
 #[derive(Clone)]
 pub struct Window(Rc<Inner>);
 
@@ -15,6 +17,8 @@ struct Inner {
     nav: adw::NavigationView,
     toasts: adw::ToastOverlay,
     tabs: RefCell<Option<adw::ViewStack>>,
+    /// The keyring hasn't answered yet: what was asked for meanwhile (a link, a tapped notification).
+    waiting: RefCell<Option<Vec<String>>>,
 }
 
 thread_local! {
@@ -56,7 +60,7 @@ impl Window {
                 crate::ui::lock::on_background();
             }
         });
-        let this = Self(Rc::new(Inner { win, nav, toasts, tabs: RefCell::new(None) }));
+        let this = Self(Rc::new(Inner { win, nav, toasts, tabs: RefCell::new(None), waiting: RefCell::new(None) }));
         CURRENT.with(|c| c.replace(Some(this.clone())));
         this
     }
@@ -127,6 +131,90 @@ impl Window {
         let s = self.0.tabs.borrow().clone();
         if let Some(s) = &s {
             s.set_visible_child_name(name);
+        }
+    }
+
+    /// Builds the main screen and shows the window. The saved logins are read with a key from the
+    /// keyring: when that doesn't answer at once, the window comes first and says what it waits for.
+    pub fn open(&self, show: bool) {
+        use crate::data::{guard, keys, servers};
+        let ask = || {
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(keys::find(keys::CREDENTIALS, false).is_ok());
+            });
+            rx
+        };
+        let first = (!servers::all().is_empty()).then(ask);
+        if first.as_ref().is_none_or(|rx| rx.recv_timeout(std::time::Duration::from_millis(400)) == Ok(true)) {
+            self.start();
+            if show {
+                self.present();
+            }
+            return;
+        }
+        self.0.waiting.replace(Some(vec![]));
+        let again = Rc::new(std::cell::Cell::new(false));
+        let a = again.clone();
+        let page = crate::ui::widgets::empty_with_button(
+            "system-lock-screen-symbolic",
+            t("Waiting for this phone's keyring"),
+            Some(t("It keeps your logins safe and hasn't answered yet. Nothing is lost: ProxCtrl goes on by itself when it answers.")),
+            t("Retry"),
+            move || {
+                guard::ask_again();
+                a.set(true);
+            },
+        );
+        self.0.nav.replace(&[adw::NavigationPage::builder().title("ProxCtrl").child(&page).build()]);
+        if show {
+            self.present();
+        }
+        let (w, mut answer) = (self.clone(), first.unwrap_or_else(ask));
+        gtk::glib::spawn_future_local(async move {
+            let mut wait = 5;
+            loop {
+                let ok = loop {
+                    match answer.try_recv() {
+                        Ok(ok) => break ok,
+                        Err(std::sync::mpsc::TryRecvError::Disconnected) => break false,
+                        Err(std::sync::mpsc::TryRecvError::Empty) => gtk::glib::timeout_future(std::time::Duration::from_millis(200)).await,
+                    }
+                };
+                if ok {
+                    break;
+                }
+                // Asked again after 5, 10, … 60 seconds, and at once with the button.
+                for _ in 0..wait * 5 {
+                    if again.replace(false) {
+                        break;
+                    }
+                    gtk::glib::timeout_future(std::time::Duration::from_millis(200)).await;
+                }
+                wait = (wait * 2).min(60);
+                answer = ask();
+            }
+            let asked = w.0.waiting.take().unwrap_or_default();
+            w.start();
+            for target in asked {
+                crate::ui::open_target(&w, &target);
+            }
+        });
+    }
+
+    /// The keyring hasn't answered yet, so there is no main screen to open anything on.
+    pub fn waiting(&self) -> bool {
+        self.0.waiting.borrow().is_some()
+    }
+
+    /// Opens `target` once the main screen is there. False: it is there already.
+    pub fn open_later(&self, target: &str) -> bool {
+        match self.0.waiting.borrow_mut().as_mut() {
+            Some(list) => {
+                list.push(target.to_string());
+                true
+            }
+            None => false,
         }
     }
 

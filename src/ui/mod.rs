@@ -56,6 +56,9 @@ pub fn haptic(event: &'static str) {
 /// Opens what a notification, a link or PROXCTRL_PAGE points at: a tab name ("overview", "guests",
 /// "storage", "tasks", "node"), "guest/<vmid>" (proxctrl://guest/<vmid>), or a screen name for testing.
 pub fn open_target(win: &Window, target: &str) {
+    if win.open_later(target) {
+        return;
+    }
     if crate::data::lock::enabled() && !crate::data::lock::is_open() {
         lock::open_after_unlock(target);
         return;

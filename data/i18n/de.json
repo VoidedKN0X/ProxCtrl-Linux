@@ -1402,5 +1402,7 @@
 "Something went wrong": "Etwas ist schiefgelaufen",
 "This phone's keyring didn't answer, so the lock is still on. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher ist die Sperre noch an. Versuche es erneut.",
 "What this phone kept to check your PIN with is gone, so no PIN can be checked. Your PIN isn't wrong. \"Forgot PIN?\" starts over.": "Was dieses Telefon zum Prüfen deiner PIN aufbewahrt hat, ist weg, daher kann keine PIN mehr geprüft werden. Deine PIN ist nicht falsch. Mit „PIN vergessen?“ fängst du neu an.",
-"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher konnte die PIN nicht geprüft werden. Versuche es erneut."
+"This phone's keyring didn't answer, so the PIN couldn't be checked. Try again.": "Der Schlüsselbund dieses Telefons hat nicht geantwortet, daher konnte die PIN nicht geprüft werden. Versuche es erneut.",
+"Waiting for this phone's keyring": "Warten auf den Schlüsselbund dieses Telefons",
+"It keeps your logins safe and hasn't answered yet. Nothing is lost: ProxCtrl goes on by itself when it answers.": "Er bewahrt deine Anmeldungen sicher auf und hat noch nicht geantwortet. Nichts ist verloren: ProxCtrl macht von selbst weiter, sobald er antwortet."
 }

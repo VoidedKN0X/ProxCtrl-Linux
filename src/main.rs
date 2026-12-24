@@ -189,8 +189,5 @@ fn activate(app: &adw::Application, show: bool) {
     }
     // Running on with the window closed is notify::apply()'s hold (only while it's wanted).
     let win = ui::window::Window::new(app);
-    win.start();
-    if show {
-        win.present();
-    }
+    win.open(show);
 }

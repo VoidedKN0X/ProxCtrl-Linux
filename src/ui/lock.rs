@@ -283,6 +283,10 @@ fn watch_lockout(p: &Rc<Pad>, normal: Rc<dyn Fn() -> String>) {
 
 /// The lock screen over the whole app, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
+    // (While the keyring isn't there yet nothing shows that needs covering; start() asks for the PIN.)
+    if win.waiting() {
+        return;
+    }
     if SHOWN.with(|s| s.replace(true)) {
         return;
     }

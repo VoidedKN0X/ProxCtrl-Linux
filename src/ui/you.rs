@@ -10,8 +10,8 @@ use crate::ui::widgets::{self, Group};
 use crate::ui::window::Window;
 
 const SPONSOR_URL: &str = "https://github.com/sponsors/VoidedKN0X";
-const REPO_URL: &str = "https://github.com/VoidedKN0X/ProxCtrl";
-const ISSUES_URL: &str = "https://github.com/VoidedKN0X/ProxCtrl/issues";
+const REPO_URL: &str = "https://github.com/VoidedKN0X/ProxCtrl-Linux";
+const ISSUES_URL: &str = "https://github.com/VoidedKN0X/ProxCtrl-Linux/issues";
 const LICENCE_URL: &str = "https://www.gnu.org/licenses/gpl-3.0.html";
 
 pub fn open(win: &Window) {
@@ -105,7 +105,7 @@ fn content(win: &Window) -> gtk::Box {
     let g = Group::new(Some(t("About")));
     for (title, sub, icon, url) in [
         (t("Report a bug"), t("Found a problem or have an idea? Open an issue on GitHub"), "dialog-warning-symbolic", ISSUES_URL),
-        (t("Source code"), "github.com/VoidedKN0X/ProxCtrl", "text-x-generic-symbolic", REPO_URL),
+        (t("Source code"), "github.com/VoidedKN0X/ProxCtrl-Linux", "text-x-generic-symbolic", REPO_URL),
         (t("Licence"), t("GNU General Public License v3.0"), "help-about-symbolic", LICENCE_URL),
     ] {
         let w = win.clone();
