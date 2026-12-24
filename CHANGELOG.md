@@ -4,6 +4,10 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.16 (2026-12-24)
+
+If your phone's keyring doesn't answer, ProxCtrl says so and no longer counts your PIN as wrong, and turning off the app lock then can't cost you a saved login any more. After wrong PINs, a wait that is over no longer starts again when you open ProxCtrl again.
+
 ## v1.0.15 (2026-12-23)
 
 "Forgot PIN?" now erases everything ProxCtrl keeps on this phone (servers, saved overview, settings) and says exactly what goes, as on Android; cut off halfway, it finishes at the next start.
