@@ -4,6 +4,10 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.17 (2026-12-24)
+
+If your phone's keyring doesn't answer, ProxCtrl now opens its window right away and says what it's waiting for, with a Retry button. Before, no window appeared until it gave up waiting. It goes on by itself once the keyring answers. Source code and Report a bug now open this app's own page.
+
 ## v1.0.16 (2026-12-24)
 
 If your phone's keyring doesn't answer, ProxCtrl says so and no longer counts your PIN as wrong, and turning off the app lock then can't cost you a saved login any more. After wrong PINs, a wait that is over no longer starts again when you open ProxCtrl again.
