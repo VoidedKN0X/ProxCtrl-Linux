@@ -42,9 +42,10 @@ pub fn active() -> Option<Server> {
     list.iter().find(|s| s.id == id).cloned().or_else(|| list.first().cloned())
 }
 
-/// True while the app is locked and the logins are sealed: no client until the next unlock.
+/// True while the app is locked and the logins are sealed: no client until the next unlock. Goes by
+/// the settings: looking at the secrets themselves asks the keyring, and the window would wait for that.
 pub fn blocked() -> bool {
-    lock::enabled() && !lock::is_open() && servers::any_sealed()
+    !lock::is_open() && servers::seal_policy()
 }
 
 /// The API client of the active server, or None (no server, or locked with sealed logins).

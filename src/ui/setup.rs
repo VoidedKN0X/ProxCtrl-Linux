@@ -148,6 +148,9 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
         intro.append(&icon);
         intro.append(&gtk::Label::builder().label(t("Add your Proxmox server")).xalign(0.0).wrap(true).css_classes(["title-1"]).build());
         intro.append(&widgets::text(t("ProxCtrl talks to the Proxmox VE API on your node. An API token that can only do what the app needs is the safest way in."), &["dim-label"]));
+        if let Some(why) = crate::ui::backup_whole::why_empty(&servers::path(), false) {
+            intro.append(&widgets::text(why, &["error-text"]));
+        }
         body.append(&intro);
     }
 

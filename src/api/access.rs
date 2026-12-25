@@ -87,7 +87,7 @@ fn parse_rules(v: &Value) -> Vec<Rule> {
 }
 
 pub async fn users(pve: &Pve) -> Result<Vec<User>, PveError> {
-    Ok(parse_users(&pve.get("/access/users?full=1").await?, crate::fmt::now()))
+    Ok(parse_users(&pve.get_q("/access/users", &[("full", "1")]).await?, crate::fmt::now()))
 }
 
 pub async fn rules(pve: &Pve) -> Result<Vec<Rule>, PveError> {
@@ -118,6 +118,25 @@ pub fn is_own_token(user: &str, token: &str, signed_in_as: &str) -> bool {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    /// The question goes behind the address, not in it: Proxmox knows no page "/access/users%3Ffull=1".
+    #[tokio::test]
+    async fn asks_for_the_users() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let at = l.local_addr().unwrap();
+        let asked = std::thread::spawn(move || {
+            let (mut c, _) = l.accept().unwrap();
+            let mut b = [0u8; 4096];
+            let n = c.read(&mut b).unwrap();
+            let body = r#"{"data":[{"userid":"sam@pve"}]}"#;
+            write!(c, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).unwrap();
+            String::from_utf8_lossy(&b[..n]).lines().next().unwrap_or("").to_string()
+        });
+        let pve = Pve::new(crate::data::servers::Server { url: format!("http://{at}"), ..Default::default() }, Some(crate::data::servers::Secrets { token_secret: "x".into(), ..Default::default() }));
+        assert_eq!(users(&pve).await.unwrap()[0].id, "sam@pve");
+        assert_eq!(asked.join().unwrap(), "GET /api2/json/access/users?full=1 HTTP/1.1");
+    }
 
     #[test]
     fn reads_users_and_their_tokens() {

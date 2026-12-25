@@ -42,7 +42,11 @@ mod api;
 mod nethost;
 mod data;
 mod fmt;
+mod haptic;
 mod i18n;
+// (Shared by the Ctrl apps: not every app uses all of it.)
+#[allow(dead_code)]
+mod intact;
 mod notify;
 mod ntfyctrl;
 mod rt;
@@ -78,16 +82,15 @@ pub fn debug(_msg: &str) {
 fn main() -> gtk::glib::ExitCode {
     data::guard::harden_process();
     let _ = rt::rt();
+    // How the lock's file is, before anything is written.
+    data::lock::init();
     // "Forgot PIN?" that was cut off is finished before anything shows.
     data::reset::finish();
     // The app lock's state in the keyring and in the app's files are brought in line, off the start
     // path (it asks the keyring). A lock that was taken off by deleting a file comes back on.
     std::thread::spawn(|| {
-        if data::lock::reconcile() {
-            gtk::glib::MainContext::default().invoke(|| {
-                ui::lock::on_foreground();
-            });
-        }
+        let turned_on = data::lock::reconcile();
+        gtk::glib::MainContext::default().invoke(move || ui::lock::settled(turned_on));
     });
     gio::resources_register_include!("proxctrl.gresource").expect("bundled resources");
     let app = adw::Application::builder().application_id(app_id()).flags(gio::ApplicationFlags::HANDLES_OPEN | gio::ApplicationFlags::HANDLES_COMMAND_LINE).build();

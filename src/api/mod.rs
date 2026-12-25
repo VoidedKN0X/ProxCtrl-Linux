@@ -10,6 +10,7 @@
 //! redirects, and following one could send the login to another host), and plain HTTP is only used
 //! for a server whose http:// address was accepted after a warning.
 
+pub mod dial;
 pub mod access;
 pub mod auth;
 pub mod backup_jobs;
@@ -72,6 +73,8 @@ pub enum PveError {
     Cancelled,
     /// ProxCtrl is locked and the logins are sealed.
     Locked,
+    /// The saved login couldn't be read: the keyring doesn't answer.
+    NoKey,
     /// Any other error status from Proxmox (bad parameter, guest locked, …).
     Server(u16, Option<String>),
 }
@@ -90,6 +93,7 @@ impl std::fmt::Display for PveError {
             PveError::ReadOnly => f.write_str("read-only"),
             PveError::Cancelled => f.write_str("cancelled"),
             PveError::Locked => f.write_str("locked"),
+            PveError::NoKey => f.write_str("keyring silent"),
             PveError::Server(c, d) => write!(f, "{c} {}", d.clone().unwrap_or_default()),
         }
     }
@@ -214,9 +218,18 @@ impl Pve {
     pub fn secrets(&self) -> Secrets {
         let mut g = self.0.secrets.lock().expect("secrets");
         if g.is_none() {
-            *g = Some(servers::secrets(&self.0.server.id));
+            let s = servers::secrets(&self.0.server.id);
+            if self.unread(&s) {
+                return s;
+            }
+            *g = Some(s);
         }
         g.clone().unwrap_or_default()
+    }
+
+    /// `s` is empty only because the keyring didn't answer.
+    fn unread(&self, s: &Secrets) -> bool {
+        s.token_secret.is_empty() && s.password.is_empty() && s.ticket.is_empty() && !self.0.server.id.is_empty() && servers::unread(&self.0.server.id)
     }
 
     fn set_secrets(&self, s: Secrets) {
@@ -224,12 +237,13 @@ impl Pve {
             *g = Some(s.clone());
         }
         if !self.0.server.id.is_empty() {
-            servers::save_secrets(&self.0.server.id, &s);
+            servers::save_secrets(&self.0.server, &s);
         }
     }
 
     /// Absolute URL of an API path ("/nodes/pve/status") with query parameters.
     pub fn url(&self, path: &str, query: &[(&str, &str)]) -> url::Url {
+        debug_assert!(!path.contains('?'), "what follows a ? goes in query: {path}");
         let mut u = self.0.base.clone();
         {
             let mut seg = u.path_segments_mut().expect("base");
@@ -271,7 +285,7 @@ impl Pve {
         match self.0.server.auth {
             AuthMethod::Token => {
                 if s.token_secret.is_empty() {
-                    return Err(if crate::data::lock::enabled() && !crate::data::lock::is_open() { PveError::Locked } else { PveError::Unauthorized(None) });
+                    return Err(if crate::data::lock::enabled() && !crate::data::lock::is_open() { PveError::Locked } else if self.unread(&s) { PveError::NoKey } else { PveError::Unauthorized(None) });
                 }
                 req = req.header("Authorization", format!("PVEAPIToken={}={}", self.0.server.token_id, s.token_secret));
             }
@@ -291,6 +305,9 @@ impl Pve {
             self.ensure_fresh_ticket().await?;
         }
         let s = self.secrets();
+        if self.unread(&s) {
+            return Err(PveError::NoKey);
+        }
         Ok(match self.0.server.auth {
             AuthMethod::Token => vec![("Authorization".into(), format!("PVEAPIToken={}={}", self.0.server.token_id, s.token_secret))],
             AuthMethod::Ticket => vec![("Cookie".into(), format!("PVEAuthCookie={}", s.ticket))],
@@ -400,6 +417,9 @@ impl Pve {
         let s = self.secrets();
         if s.password.is_empty() && crate::data::lock::enabled() && !crate::data::lock::is_open() && servers::any_sealed() {
             return Err(PveError::Locked);
+        }
+        if self.unread(&s) {
+            return Err(PveError::NoKey);
         }
         if self.0.server.uses_tfa || s.password.is_empty() {
             return Err(PveError::NeedsSignIn);

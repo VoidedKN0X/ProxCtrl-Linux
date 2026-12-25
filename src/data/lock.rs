@@ -14,13 +14,16 @@
 //!
 //! Nothing here ever stores the PIN itself.
 
-use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+use std::sync::{LazyLock, Mutex};
 
 use hmac::Mac;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
 
 use crate::data::{guard, keys};
+use crate::data::intact::Start;
+use crate::data::lockstate::{Counter, LockFile, Record};
 
 pub const PIN_MIN: usize = 6;
 pub const PIN_MAX: usize = 12;
@@ -30,8 +33,8 @@ const MAX_TRIES: u32 = 5;
 const PIN_EVERY_MS: i64 = 72 * 60 * 60 * 1000;
 
 static VAULT_KEY: Mutex<Option<[u8; 32]>> = Mutex::new(None);
-/// The keyring knows of a lock (see [reconcile]): the lock is on even when lock.json is gone.
-static MARKED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// The keyring knows of the lock (see [reconcile]).
+static MARKED: AtomicBool = AtomicBool::new(false);
 
 #[derive(Default, Serialize, Deserialize, Clone)]
 #[serde(default)]
@@ -54,22 +57,51 @@ fn path() -> std::path::PathBuf {
     crate::data::prefs::dir().join("lock.json")
 }
 
-fn load() -> State {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+impl Record for State {
+    /// The PIN's key is what makes the lock: without it there is none.
+    fn on(&self) -> Option<bool> {
+        Some(!self.pin_wrapped.is_empty())
+    }
+    fn counter(&self) -> Counter {
+        Counter { failed: self.failed, wait: self.lockout_remaining, base: self.lockout_base, boot: self.lockout_boot.clone() }
+    }
+    fn set_counter(&mut self, c: Counter) {
+        (self.failed, self.lockout_remaining, self.lockout_base, self.lockout_boot) = (c.failed, c.wait, c.base, c.boot);
+    }
+    fn pin_used(&mut self, now: i64, boot: String) {
+        (self.pin_used_at, self.pin_used_boot) = (now, boot);
+    }
 }
 
-fn store(s: &State) {
+/// lock.json (lockstate.rs).
+static FILE: LazyLock<LockFile<State>> = LazyLock::new(|| {
+    // Data from before: anything else in the app's own folders.
+    let others = |d: std::fs::ReadDir| d.flatten().any(|e| !e.file_name().to_string_lossy().starts_with("lock.json"));
+    let used = [gtk::glib::user_config_dir(), gtk::glib::user_data_dir()].iter().any(|d| std::fs::read_dir(d.join("proxctrl")).is_ok_and(others));
+    LockFile::new(path(), None, used, elapsed, boot_id)
+});
+
+/// First of all at the start, before anything is written.
+pub fn init() {
+    LazyLock::force(&FILE);
+}
+
+fn load() -> State {
+    FILE.state()
+}
+
+/// The PIN was right, but that couldn't be written down (a full phone).
+static UNSAVED: AtomicBool = AtomicBool::new(false);
+
+/// True once after that, for the window that tells you.
+pub fn take_unsaved() -> bool {
+    UNSAVED.swap(false, SeqCst)
+}
+
+/// Which of the lock's two files that is, for the message.
+pub fn lost_file() -> std::path::PathBuf {
     let p = path();
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    if let Ok(j) = serde_json::to_vec_pretty(s) {
-        let tmp = p.with_extension("json.tmp");
-        if std::fs::write(&tmp, j).is_ok() {
-            let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
-            let _ = std::fs::rename(&tmp, &p);
-        }
-    }
+    if crate::intact::complete(&p) { p.with_file_name("lock.json.copy") } else { p }
 }
 
 /// Milliseconds since boot, counting suspend (CLOCK_BOOTTIME, from /proc/uptime).
@@ -85,53 +117,48 @@ fn boot_id() -> String {
     std::fs::read_to_string("/proc/sys/kernel/random/boot_id").map(|s| s.trim().to_string()).unwrap_or_default()
 }
 
-/// A PIN is set, so the app lock is on.
+/// The app lock is on, or it isn't known yet whether it is ([asking]).
 pub fn enabled() -> bool {
-    !load().pin_wrapped.is_empty() || MARKED.load(std::sync::atomic::Ordering::SeqCst)
+    FILE.status() != Start::Open
 }
 
-fn mark_of(s: &State) -> guard::Mark {
-    guard::Mark { on: true, failed: s.failed, wait_ms: s.lockout_remaining.max(0) }
+/// The files can't say whether there is a lock: nothing of the app shows until the keyring has said it.
+pub fn asking() -> bool {
+    FILE.status() == Start::AskKeyring
 }
 
 /// Writes the keyring's copy of the lock state (that a lock is set, the wrong-PIN count and wait).
-fn save_mark(s: &State) {
-    if guard::mark_save(crate::app_id(), &mark_of(s)) {
-        MARKED.store(true, std::sync::atomic::Ordering::SeqCst);
+fn save_mark() {
+    if guard::mark_save(crate::app_id(), &FILE.mark()) {
+        MARKED.store(true, SeqCst);
     }
 }
 
-/// Call once at start (on a thread: it asks the keyring): brings lock.json and the keyring's copy in line.
-/// A lock the keyring knows of stays on when lock.json was deleted (the PIN can't be checked any
-/// more then: "Forgot PIN?" is the way on), and the larger wrong-PIN count and wait win, so
-/// deleting the file doesn't reset the wait either. A lock set by a release before this is
-/// written to the keyring here. With a keyring that doesn't answer, lock.json is what counts.
+/// Call at the start (on a thread: it asks the keyring), and again while [asking]: brings lock.json and the
+/// keyring's copy in line. A lock the keyring knows of stays on when lock.json was deleted (the PIN can't
+/// be checked any more then: "Forgot PIN?" is the way on), and the larger wrong-PIN count and wait win.
+/// A lock set by a release before this is written to the keyring here. With a keyring that doesn't answer,
+/// lock.json is what counts. True: the lock is on because of the keyring.
 pub fn reconcile() -> bool {
-    let mut restored = false;
-    let mut s = load();
-    match guard::mark_load(crate::app_id()) {
-        Ok(Some(m)) if m.on => {
-            restored = s.pin_wrapped.is_empty();
-            MARKED.store(true, std::sync::atomic::Ordering::SeqCst);
-            let mut changed = false;
-            if m.failed > s.failed {
-                s.failed = m.failed;
-                changed = true;
-            }
-            if m.wait_ms > s.lockout_remaining.max(0) {
-                s.lockout_remaining = m.wait_ms;
-                s.lockout_base = elapsed();
-                s.lockout_boot = boot_id();
-                changed = true;
-            }
-            if changed {
-                store(&s);
-            }
+    let asked = asking();
+    FILE.take_over();
+    let Ok(mark) = guard::mark_load(crate::app_id()) else { return false };
+    let marked = mark.is_some_and(|m| m.on);
+    // Without a mark, the key that goes with a PIN says that there was a lock (from before there was a mark).
+    let mut pin_kept = false;
+    if asked && !marked {
+        match keys::find(keys::LOCK_PEPPER, false) {
+            Ok(k) => pin_kept = k.is_some(),
+            Err(()) => return false,
         }
-        Ok(_) if !s.pin_wrapped.is_empty() => save_mark(&s),
-        _ => {}
     }
-    restored
+    let turned_on = FILE.settle(mark.as_ref(), pin_kept);
+    if marked {
+        MARKED.store(true, SeqCst);
+    } else if FILE.status() == Start::Locked {
+        save_mark();
+    }
+    turned_on
 }
 
 /// Fingerprint unlock is set up.
@@ -172,11 +199,6 @@ fn store_pin(s: &mut State, pin: &str, key: &[u8; 32]) -> bool {
     true
 }
 
-fn mark_pin_used(s: &mut State) {
-    s.pin_used_at = elapsed();
-    s.pin_used_boot = boot_id();
-}
-
 fn valid_pin(pin: &str) -> bool {
     (PIN_MIN..=PIN_MAX).contains(&pin.len()) && pin.chars().all(|c| c.is_ascii_digit())
 }
@@ -201,9 +223,11 @@ pub fn set_up(pin: &str) -> bool {
     if !store_pin(&mut s, pin, &key) {
         return false;
     }
-    mark_pin_used(&mut s);
-    store(&s);
-    save_mark(&s);
+    // (Not written: the lock stays off.)
+    if !FILE.by_pin(|now| (now.pin_salt, now.pin_wrapped, now.pin_length) = (s.pin_salt, s.pin_wrapped, s.pin_length)) {
+        return false;
+    }
+    save_mark();
     if let Ok(mut v) = VAULT_KEY.lock() {
         *v = Some(key);
     }
@@ -221,9 +245,8 @@ pub fn change_pin(new_pin: &str) -> bool {
     if !store_pin(&mut s, new_pin, &key) {
         return false;
     }
-    mark_pin_used(&mut s);
-    store(&s);
-    true
+    // (Not written: the old PIN holds.)
+    FILE.by_pin(|now| (now.pin_salt, now.pin_wrapped, now.pin_length) = (s.pin_salt, s.pin_wrapped, s.pin_length))
 }
 
 #[derive(Debug, PartialEq, Eq, Clone, Copy)]
@@ -243,7 +266,7 @@ pub fn unlock_with_pin(pin: &str) -> PinResult {
     if lockout_remaining() > 0 {
         return PinResult::LockedOut;
     }
-    let mut s = load();
+    let s = load();
     let (Some(salt), Some(wrapped)) = (keys::unb64(&s.pin_salt), keys::unb64(&s.pin_wrapped).filter(|w| !w.is_empty())) else { return PinResult::KeyGone };
     // The pepper first: without the keyring the PIN can't be checked, and that's not a wrong try.
     match keys::find(keys::LOCK_PEPPER, false) {
@@ -251,34 +274,22 @@ pub fn unlock_with_pin(pin: &str) -> PinResult {
         Ok(None) => return PinResult::KeyGone,
         Err(()) => return PinResult::Keyring,
     }
-    s.failed += 1;
-    let fails = s.failed;
-    store(&s);
+    let (fails, counted) = FILE.count();
     let key = derive_kek(pin, &salt).and_then(|kek| keys::open(&kek, &wrapped));
     let Some(key) = key.filter(|k| k.len() == 32) else {
-        if fails >= MAX_TRIES {
-            // 30 s, doubling for every further batch of wrong PINs, capped at 15 minutes.
-            let shift = ((fails - MAX_TRIES) / MAX_TRIES).min(5);
-            let ms = (30_000i64 << shift).min(900_000);
-            let mut s = load();
-            s.lockout_remaining = ms;
-            s.lockout_base = elapsed();
-            s.lockout_boot = boot_id();
-            store(&s);
-        }
-        save_mark(&load());
+        // 30 s, doubling for every further batch of wrong PINs, capped at 15 minutes.
+        let wait = if fails >= MAX_TRIES { (30_000i64 << ((fails - MAX_TRIES) / MAX_TRIES).min(5)).min(900_000) } else { 0 };
+        FILE.wrong(wait, counted);
+        save_mark();
         return PinResult::Wrong;
     };
     let mut k = [0u8; 32];
     k.copy_from_slice(&key);
-    let mut s = load();
-    let had_failed = s.failed > 1;
-    s.failed = 0;
-    mark_pin_used(&mut s);
-    store(&s);
+    // (It opens also when nothing can be written.)
+    UNSAVED.store(!FILE.by_pin(|_| {}), SeqCst);
     // The keyring's copy is written on the first unlock with this version and after wrong tries.
-    if had_failed || !MARKED.load(std::sync::atomic::Ordering::SeqCst) {
-        save_mark(&s);
+    if fails > 1 || !MARKED.load(SeqCst) {
+        save_mark();
     }
     if let Ok(mut v) = VAULT_KEY.lock() {
         *v = Some(k);
@@ -296,24 +307,7 @@ pub fn pin_required() -> bool {
 
 /// Milliseconds of wrong-PIN wait left (0 when none).
 pub fn lockout_remaining() -> i64 {
-    let mut s = load();
-    if s.lockout_remaining <= 0 {
-        return 0;
-    }
-    let now = elapsed();
-    let rebooted = s.lockout_boot != boot_id() || now < s.lockout_base;
-    let left = if rebooted { s.lockout_remaining } else { (s.lockout_remaining - (now - s.lockout_base)).max(0) };
-    if left <= 0 {
-        s.lockout_remaining = 0;
-        s.lockout_base = 0;
-        s.lockout_boot.clear();
-    } else {
-        s.lockout_remaining = left;
-        s.lockout_base = now;
-        s.lockout_boot = boot_id();
-    }
-    store(&s);
-    left
+    FILE.wait_left()
 }
 
 /// Turns fingerprint unlock on (after a fingerprint match). Only while unlocked.
@@ -321,19 +315,15 @@ pub fn enable_biometric(fingers: &str) -> bool {
     let Some(key) = VAULT_KEY.lock().ok().and_then(|k| *k) else { return false };
     keys::delete(keys::LOCK_BIOMETRIC);
     let Some(bio) = keys::get(keys::LOCK_BIOMETRIC, true) else { return false };
-    let mut s = load();
-    s.bio_wrapped = keys::b64(&keys::seal(&bio, &key));
-    s.bio_fingers = fingers.to_string();
-    store(&s);
-    true
+    FILE.change(|s| (s.bio_wrapped, s.bio_fingers) = (keys::b64(&keys::seal(&bio, &key)), fingers.to_string()))
 }
 
 pub fn disable_biometric() {
     keys::delete(keys::LOCK_BIOMETRIC);
-    let mut s = load();
-    s.bio_wrapped.clear();
-    s.bio_fingers.clear();
-    store(&s);
+    FILE.change(|s| {
+        s.bio_wrapped.clear();
+        s.bio_fingers.clear();
+    });
 }
 
 /// The fingers that were enrolled when fingerprint unlock was turned on.
@@ -349,9 +339,7 @@ pub fn unlock_with_biometric() -> bool {
     let Some(key) = keys::open(&bio, &data).filter(|k| k.len() == 32) else { return false };
     let mut k = [0u8; 32];
     k.copy_from_slice(&key);
-    let mut s = load();
-    s.failed = 0;
-    store(&s);
+    FILE.change(|s| s.failed = 0);
     if let Ok(mut v) = VAULT_KEY.lock() {
         *v = Some(k);
     }
@@ -378,8 +366,11 @@ pub fn disable() -> bool {
     if !guard::mark_clear(crate::app_id()) {
         return false;
     }
-    MARKED.store(false, std::sync::atomic::Ordering::SeqCst);
-    let _ = std::fs::remove_file(path());
+    if !FILE.turn_off() {
+        save_mark();
+        return false;
+    }
+    MARKED.store(false, SeqCst);
     close();
     keys::delete(keys::LOCK_BIOMETRIC);
     keys::delete(keys::LOCK_PEPPER);

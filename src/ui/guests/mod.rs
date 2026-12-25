@@ -411,6 +411,7 @@ impl Tab {
                 let (m, vmid) = (self.clone(), g.vmid);
                 let hold = gtk::GestureLongPress::new();
                 hold.connect_pressed(move |gs, _, _| {
+                    crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                     gs.set_state(gtk::EventSequenceState::Claimed);
                     m.toggle(vmid);
                 });

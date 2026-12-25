@@ -153,17 +153,10 @@ impl Screen {
             u.locked.then(|| t("Two-factor sign-in is blocked after too many wrong codes").to_string()),
         ]);
         if can_modify && !own {
-            let r = widgets::switch_row(t("Can sign in"), Some(&about), None, u.enabled, |_| {});
+            let (m, id) = (self.clone(), u.id.clone());
+            // (It moves once Proxmox has made the change.)
+            let r = widgets::asking_row(t("Can sign in"), Some(&about), None, u.enabled, move |want| m.ask_enable(&id, want));
             r.set_sensitive(!self.tracker.busy());
-            let (m, id, enabled) = (self.clone(), u.id.clone(), u.enabled);
-            r.connect_active_notify(move |r| {
-                if r.is_active() == enabled {
-                    return;
-                }
-                // The switch shows what Proxmox says; it moves once the change is made.
-                r.set_active(enabled);
-                m.ask_enable(&id, !enabled);
-            });
             g.add(&r);
         } else {
             g.add(&widgets::row(if u.enabled { t("Can sign in") } else { t("Turned off") }, Some(&about).filter(|s| !s.is_empty()).map(|s| s.as_str()), Some("avatar-default-symbolic")));

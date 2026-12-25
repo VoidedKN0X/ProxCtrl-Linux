@@ -461,6 +461,10 @@ async fn check_server(server: &Server, pve: &Pve, cfg: &Config, prev: CheckState
 
 /// The server couldn't be read: notify after two failed checks in a row, so a short Wi-Fi drop doesn't.
 fn unreachable(server: &Server, cfg: &Config, prev: CheckState, e: PveError, now: i64) -> CheckResult {
+    // The keyring didn't answer: that says nothing about the server.
+    if matches!(e, PveError::NoKey) {
+        return CheckResult { post: vec![], cancel: BTreeSet::new(), state: CheckState { last_check_at: now, last_result: "Error".into(), ..prev } };
+    }
     let count = prev.unreachable_count + 1;
     let key = format!("{}:unreachable", server.id);
     let sign_in = matches!(e, PveError::Unauthorized(_) | PveError::NeedsSignIn | PveError::PinMismatch | PveError::UntrustedCertificate);

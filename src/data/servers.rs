@@ -26,6 +26,11 @@ pub enum AuthMethod {
     Ticket,
 }
 
+/// Garbled in a damaged file counts as on: damage doesn't take a protection off. (Missing: from an older version, off.)
+fn on_if_garbled<'d, D: serde::Deserializer<'d>>(d: D) -> Result<bool, D::Error> {
+    Ok(serde_json::Value::deserialize(d)?.as_bool().unwrap_or(true))
+}
+
 /// A saved Proxmox server (a single node or a cluster). Secrets are never part of it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(default, rename_all = "camelCase")]
@@ -43,6 +48,7 @@ pub struct Server {
     /// SHA-256 (hex, lower case) of the pinned self-signed certificate; "" when trusted normally.
     pub cert_pin: String,
     /// Hide and refuse every action that changes something on this server.
+    #[serde(deserialize_with = "on_if_garbled")]
     pub read_only: bool,
     /// The account needs a second factor to sign in, so an expired session can't be renewed silently.
     pub uses_tfa: bool,
@@ -156,23 +162,19 @@ static FILE_LOCK: Mutex<()> = Mutex::new(());
 /// Servers in read-only mode right now, for the HTTP client on any thread.
 static READ_ONLY: Mutex<Option<HashSet<String>>> = Mutex::new(None);
 
-fn path() -> std::path::PathBuf {
+pub fn path() -> std::path::PathBuf {
     prefs::dir().join("servers.json")
 }
 
 fn read_file() -> File {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    let mut f: File = crate::intact::load(&path());
+    // (Of a damaged row there may be too little left to be a server.)
+    f.servers.retain(|s| !s.id.is_empty() && !s.url.is_empty());
+    f
 }
 
 fn write_file(f: &File) -> anyhow::Result<()> {
-    let p = path();
-    if let Some(d) = p.parent() {
-        std::fs::create_dir_all(d)?;
-    }
-    let tmp = p.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(f)?)?;
-    let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
-    std::fs::rename(&tmp, &p)?;
+    crate::intact::write(&path(), &serde_json::to_vec_pretty(f)?)?;
     sync_read_only(&f.servers);
     Ok(())
 }
@@ -271,6 +273,11 @@ pub fn secrets(id: &str) -> Secrets {
     Secrets { token_secret: dec(&s.token), password: dec(&s.password), ticket: dec(&s.ticket), csrf: dec(&s.csrf), ticket_issued_at: s.ticket_at }
 }
 
+/// A saved login is there, but the keyring didn't give the key to read it. (After an attempt to read it.)
+pub fn unread(id: &str) -> bool {
+    keys::credentials_missing() && read_file().secrets.get(id).is_some_and(|s| [&s.token, &s.password, &s.ticket].iter().any(|e| !e.is_empty()))
+}
+
 /// Whether any saved login is sealed with the app lock (so it can't be read while locked).
 pub fn any_sealed() -> bool {
     has_sealed(&read_file())
@@ -346,12 +353,17 @@ pub fn update(id: &str, change: impl FnOnce(&mut Server)) -> anyhow::Result<()> 
     Ok(())
 }
 
-/// Saves new secrets for `id` (a renewed ticket, signing in again). Any thread. While locked with
+/// Saves new secrets for `of` (a renewed ticket). Any thread. While locked with
 /// sealing on, nothing is written (what's stored stays).
-pub fn save_secrets(id: &str, s: &Secrets) {
+pub fn save_secrets(of: &Server, s: &Secrets) {
     let _g = FILE_LOCK.lock();
     let mut f = read_file();
-    if !f.servers.iter().any(|x| x.id == id) {
+    // A ticket that came late never goes over a login that was removed or changed since then.
+    if !f.servers.iter().any(|x| same_login(x, of)) {
+        return;
+    }
+    let id = &of.id;
+    if f.secrets.get(id).map(|st| dec(&st.password)).is_some_and(|p| !p.is_empty() && p != s.password) {
         return;
     }
     let seal = seal_policy();
@@ -370,6 +382,10 @@ pub fn remove(id: &str) -> anyhow::Result<()> {
         let mut f = read_file();
         f.servers.retain(|s| s.id != id);
         f.secrets.remove(id);
+        // (The last sign-in takes what was kept of a damaged list along.)
+        if f.servers.is_empty() && !super::kept_copies::delete(&path()) {
+            return Err(std::io::Error::from(std::io::ErrorKind::PermissionDenied).into());
+        }
         write_file(&f)?;
     }
     crate::data::cache::forget_server(id);
@@ -381,6 +397,10 @@ pub fn remove(id: &str) -> anyhow::Result<()> {
     });
     after_change(true);
     Ok(())
+}
+
+fn same_login(a: &Server, b: &Server) -> bool {
+    (&a.id, &a.url, a.auth, &a.username, &a.token_id) == (&b.id, &b.url, b.auth, &b.username, &b.token_id)
 }
 
 /// Stores every server's secrets again, sealed with the app lock or not, as [seal_policy] says. Only
@@ -427,6 +447,15 @@ mod tests {
     use super::address::normalize;
 
     #[test]
+    fn a_late_ticket_is_only_for_the_login_it_was_asked_with() {
+        let a = super::Server { id: "1".into(), url: "https://pve.example.org:8006".into(), username: "alice@pam".into(), ..Default::default() };
+        assert!(super::same_login(&a, &super::Server { name: "Home".into(), read_only: true, ..a.clone() }));
+        for b in [super::Server { username: "bob@pam".into(), ..a.clone() }, super::Server { url: "https://pve2.example.org:8006".into(), ..a.clone() }] {
+            assert!(!super::same_login(&a, &b));
+        }
+    }
+
+    #[test]
     fn addresses() {
         assert_eq!(normalize("192.168.0.10").as_deref(), Some("https://192.168.0.10:8006"));
         assert_eq!(normalize("pve.lan:8443").as_deref(), Some("https://pve.lan:8443"));
@@ -437,5 +466,23 @@ mod tests {
         assert_eq!(normalize("[fd00::1]").as_deref(), Some("https://[fd00::1]:8006"));
         assert_eq!(normalize("ftp://x"), None);
         assert_eq!(normalize(""), None);
+    }
+
+    #[test]
+    fn a_garbled_read_only_flag_is_on() {
+        let on = |json: &str| {
+            let d = std::env::temp_dir().join(format!("proxctrl-read-only-{}", std::process::id()));
+            std::fs::create_dir_all(&d).unwrap();
+            let p = d.join("server.json");
+            std::fs::write(&p, json).unwrap();
+            let s: super::Server = crate::intact::load(&p);
+            let _ = std::fs::remove_dir_all(&d);
+            assert_eq!(s.id, "a");
+            s.read_only
+        };
+        for x in ["\"tr\"", "null", "7", "{}", "true"] {
+            assert!(on(&format!(r#"{{"id":"a","readOnly":{x}}}"#)), "{x}");
+        }
+        assert!(!on(r#"{"id":"a","readOnly":false}"#) && !on(r#"{"id":"a"}"#));
     }
 }

@@ -74,7 +74,7 @@ fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static
         let (st, n) = (stack.clone(), *name);
         b.connect_clicked(move |_| {
             if st.visible_child_name().as_deref() != Some(n) {
-                crate::ui::haptic("button-pressed");
+                crate::ui::haptic(crate::haptic::TOUCH);
             } else if let Some(page) = st.visible_child() {
                 // The tab you are on: back to the top of its list.
                 to_top(&page);
@@ -171,8 +171,11 @@ pub fn page(win: &Window) -> adw::NavigationPage {
     #[cfg(feature = "testhooks")]
     crate::ui::frametest::schedule(&stack, "PROXCTRL_TEST_FRAMES");
     if let Ok(p) = crate::hook!("PROXCTRL_PAGE") {
-        let w = win.clone();
-        gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600), move || crate::ui::open_target(&w, &p));
+        // (Several, with commas: one every 5 s.)
+        for (i, p) in p.split(',').enumerate() {
+            let (w, p) = (win.clone(), p.to_string());
+            gtk::glib::timeout_add_local_once(std::time::Duration::from_millis(600 + 5000 * i as u64), move || crate::ui::open_target(&w, &p));
+        }
     }
     no_text_focus(&stack);
     adw::NavigationPage::builder().title("ProxCtrl").tag("home").child(&overlay).build()

@@ -142,7 +142,7 @@ fn erase() -> bool {
     // The keyring only has the keys of the files that go here: without those files they open nothing.
     let _ = crate::rt::rt().block_on(forget_items());
     let mut ok = true;
-    ok &= empty(&gtk::glib::user_config_dir().join("proxctrl"), &["lock.json", MARKER]);
+    ok &= empty(&gtk::glib::user_config_dir().join("proxctrl"), &["lock.json", "lock.json.copy", "lock.json.tries", "lock.json.writer", MARKER]);
     ok &= empty(&gtk::glib::user_data_dir().join("proxctrl"), &[]);
     ok &= empty(&gtk::glib::user_cache_dir().join("proxctrl"), &[]);
     ok

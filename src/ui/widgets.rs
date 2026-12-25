@@ -182,8 +182,30 @@ pub fn switch_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, activ
     }
     r.connect_active_notify(move |r| {
         // A light tick when flipped, like the system switches (islandToggle).
-        crate::ui::haptic(if r.is_active() { "button-pressed" } else { "button-released" });
+        crate::ui::haptic(if r.is_active() { crate::haptic::ON } else { crate::haptic::OFF });
         on(r.is_active())
+    });
+    r
+}
+
+/// A switch that shows how it is on the server and only asks: `on` gets what you want, and the switch stays as it
+/// is until the page is loaded again. (Setting it back starts the same notification over, it isn't nested: only the
+/// value tells the two apart. A flag around set_active is down again by then, and it never ended.)
+pub fn asking_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, active: bool, on: impl Fn(bool) + 'static) -> adw::SwitchRow {
+    let r = adw::SwitchRow::builder().title(glib::markup_escape_text(title)).active(active).build();
+    if let Some(s) = subtitle.filter(|s| !s.is_empty()) {
+        r.set_subtitle(&glib::markup_escape_text(s));
+    }
+    if let Some(i) = icon {
+        r.add_prefix(&row_tile(i));
+    }
+    r.connect_active_notify(move |r| {
+        if r.is_active() == active {
+            return;
+        }
+        r.set_active(active);
+        crate::ui::haptic(if active { crate::haptic::OFF } else { crate::haptic::ON });
+        on(!active)
     });
     r
 }

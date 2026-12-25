@@ -178,7 +178,7 @@ pub fn data_dir() -> PathBuf {
     gtk::glib::user_data_dir().join("proxctrl")
 }
 
-fn path() -> PathBuf {
+pub fn path() -> PathBuf {
     dir().join("settings.json")
 }
 
@@ -192,7 +192,7 @@ pub fn load() -> Prefs {
     if let Some(p) = CACHE.try_with(|c| c.borrow().clone()).ok().flatten() {
         return p;
     }
-    let p: Prefs = std::fs::read(path()).ok().and_then(|b| serde_json::from_slice::<Prefs>(&b).ok()).unwrap_or_default().clamp();
+    let p = read();
     let _ = CACHE.try_with(|c| c.replace(Some(p.clone())));
     p
 }
@@ -205,20 +205,20 @@ pub fn reload() -> Prefs {
 
 /// Reads the file directly, without any cache (Tokio threads).
 pub fn read() -> Prefs {
-    std::fs::read(path()).ok().and_then(|b| serde_json::from_slice::<Prefs>(&b).ok()).unwrap_or_default().clamp()
+    read_from(&path(), super::lock::enabled())
+}
+
+/// Settings that are back at their start don't take a protection off: with the app lock on, a damaged file asks for
+/// "Confirm changes" until you change it.
+fn read_from(path: &std::path::Path, lock_on: bool) -> Prefs {
+    let (mut p, state) = crate::intact::load_checked::<Prefs>(path);
+    p.lock_changes |= lock_on && state.suspect();
+    p.clamp()
 }
 
 pub fn save(p: &Prefs) {
-    let path = path();
-    if let Some(d) = path.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
     if let Ok(j) = serde_json::to_vec_pretty(p) {
-        let tmp = path.with_extension("json.tmp");
-        if std::fs::write(&tmp, j).is_ok() {
-            let _ = std::fs::set_permissions(&tmp, <std::fs::Permissions as std::os::unix::fs::PermissionsExt>::from_mode(0o600));
-            let _ = std::fs::rename(&tmp, &path);
-        }
+        let _ = crate::intact::write(&path(), &j);
     }
     let _ = CACHE.try_with(|c| c.replace(Some(p.clone())));
     let list: Vec<_> = WATCHERS
@@ -246,4 +246,29 @@ pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn(&Prefs) + '
     use gtk::prelude::*;
     let weak = owner.upcast_ref::<gtk::Widget>().downgrade();
     WATCHERS.with(|w| w.borrow_mut().push((weak, crate::ui::release::tie(owner, std::rc::Rc::new(f)))));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn damaged_settings_keep_confirm_changes_on_while_the_lock_is() {
+        let d = std::env::temp_dir().join(format!("proxctrl-prefs-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let f = d.join("settings.json");
+        let read = |json: &str, lock_on| {
+            std::fs::write(&f, json).unwrap();
+            read_from(&f, lock_on).lock_changes
+        };
+        for damaged in ["", "{\"lock_changes\": tr", r#"{"lock_changes":"no","theme":"dark"}"#, r#"{"theme":5}"#] {
+            assert!(read(damaged, true), "{damaged}");
+            assert!(!read(damaged, false), "{damaged}");
+        }
+        assert!(!read(r#"{"lock_changes":false}"#, true) && !read("{}", true) && read(r#"{"lock_changes":true}"#, true));
+        // Turned off again: that is a good file.
+        std::fs::write(&f, serde_json::to_vec(&Prefs { lock_changes: false, ..read_from(&f, true) }).unwrap()).unwrap();
+        assert!(!read_from(&f, true).lock_changes);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

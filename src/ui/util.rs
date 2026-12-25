@@ -27,6 +27,7 @@ pub fn error_message(e: &PveError, host: &str, auth: Option<AuthMethod>) -> Stri
         PveError::ReadOnly => t("This server is in read-only mode, so nothing was changed. Turn read-only mode off to make changes.").into(),
         PveError::Cancelled => t("Cancelled: the change wasn't confirmed with your fingerprint or app PIN.").into(),
         PveError::CleartextBlocked(h) => f("Blocked an unencrypted (HTTP) connection to {a0}. ProxCtrl only uses HTTP for a server address you chose it for.", &[("a0", h)]),
+        PveError::NoKey => t("This phone's keyring doesn't answer, so the saved sign-in can't be read now. Try again in a moment.").into(),
         PveError::Locked => t("ProxCtrl is locked. Unlock it and try again.").into(),
     };
     // Proxmox's own wording helps for permission and server errors; network errors' detail is noise.
@@ -44,6 +45,9 @@ pub fn error_message(e: &PveError, host: &str, auth: Option<AuthMethod>) -> Stri
 pub fn humanize(err: &anyhow::Error) -> String {
     if err.downcast_ref::<Locked>().is_some() {
         return t("ProxCtrl is locked. Unlock it and try again.").into();
+    }
+    if err.downcast_ref::<std::io::Error>().is_some() {
+        return t("This couldn't be saved. Is this phone's storage full?").into();
     }
     if let Some(m) = err.downcast_ref::<Message>() {
         return m.0.clone();

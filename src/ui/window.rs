@@ -39,8 +39,8 @@ impl Window {
             .default_height(800)
             .width_request(360)
             .height_request(294)
-            .content(&overlay)
             .build();
+        crate::ui::cover::install(&win, &overlay);
         crate::rt::watch_touch(&win);
         crate::ui::release::watch(&win, &nav);
         // With notifications on, closing the window keeps the checks running in the background.
@@ -69,6 +69,8 @@ impl Window {
         CURRENT.with(|c| c.borrow().clone())
     }
     pub fn present(&self) {
+        // Locked before it's on the screen again, not once it is.
+        crate::ui::lock::before_showing();
         self.0.win.present();
     }
     pub fn widget(&self) -> &adw::ApplicationWindow {
@@ -115,7 +117,7 @@ impl Window {
         let toast = adw::Toast::new("");
         // Fewer characters a line when the text is large, or the message is measured wider than the
         // screen, too low for its lines, and the first and last line are cut off.
-        let chars = (34.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
+        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
         let label = gtk::Label::builder().label(t).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
         toast.set_custom_title(Some(&label));
         toast.set_timeout(4);
@@ -242,6 +244,9 @@ impl Window {
         } else {
             crate::data::session::refresh_access();
         }
+        // (Read first: that is what finds the damage.)
+        crate::data::servers::current();
+        tell_unreadable(self.widget());
     }
 
     /// Debugging aid (PROXCTRL_DEBUG=size): lists the deepest widgets wider than a phone screen.
@@ -288,4 +293,17 @@ thread_local! {
 /// The floating Create button came on screen or left it (messages keep clear of it).
 pub fn fab_shown(on: bool) {
     FAB_SHOWN.with(|f| f.set(on));
+}
+
+/// Says once what of the app's own files couldn't be read.
+pub fn tell_unreadable(win: &impl IsA<gtk::Widget>) {
+    // Behind the app lock the note stays where it is: unlocking calls this again.
+    if win.as_ref().downcast_ref::<adw::ApplicationWindow>().is_some_and(crate::ui::cover::shown) {
+        return;
+    }
+    crate::ui::unreadable::tell(win, &[
+        (crate::data::servers::path(), t("Servers: some may be missing. Add them again.")),
+        (crate::data::prefs::path(), t("Settings: some are back to what they were at the start. Check them.")),
+        (crate::data::lock::lost_file(), t("App lock: what it saved was damaged, so the lock is off now. Set a PIN again, and sign in again where the app asks for it.")),
+    ]);
 }

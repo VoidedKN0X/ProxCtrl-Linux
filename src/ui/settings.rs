@@ -8,6 +8,7 @@ use std::rc::Rc;
 use adw::prelude::*;
 use serde_json::{Value, json};
 
+use crate::ui::backup_whole;
 use crate::data::{lock, prefs, servers, session};
 use crate::i18n::{f, p, t};
 use crate::rt;
@@ -297,21 +298,44 @@ fn changes(a: &prefs::Prefs, b: &prefs::Prefs) -> Vec<&'static str> {
     l
 }
 
+/// What the file is made of, each with what is said when some of it couldn't be read.
+fn made_of() -> [(std::path::PathBuf, &'static str); 1] {
+    [(crate::data::prefs::path(), t("Settings: some are back to what they were at the start. Check them."))]
+}
+
+/// False, with the reason shown, while something of it can't be opened.
+fn can(win: &Window, title: &str) -> bool {
+    backup_whole::can(win.widget(), title, &made_of(), false)
+}
+
 fn backup_group(win: &Window) -> gtk::Box {
     let g = Group::new(Some(t("Back up and restore"))).with_footer(t("The file holds this app's settings only: how the guest list is sorted and shown, the warning thresholds, the two Hide switches and your notification choices. It never holds servers, token secrets, passwords, certificates or anything about the app lock, so set those up again on a new phone."));
     let w = win.clone();
     g.add(&widgets::nav_row(t("Export settings"), Some(t("Save them to a file you choose")), Some("document-save-symbolic"), move || {
+        if !can(&w, t("No file was written")) {
+            return;
+        }
         let d = gtk::FileDialog::builder().title(t("Export settings")).initial_name(format!("proxctrl-settings-{}.json", gtk::glib::DateTime::now_local().ok().and_then(|d| d.format("%Y-%m-%d").ok()).map(|s| s.to_string()).unwrap_or_default())).build();
         lock_ui::expect_return();
         let w2 = w.clone();
         d.save(Some(w.widget()), gtk::gio::Cancellable::NONE, move |r| {
             let Ok(file) = r else { return };
-            let ok = file.path().is_some_and(|p| std::fs::write(p, to_json(&prefs::load())).is_ok());
+            let text = to_json(&prefs::load());
+            if !can(&w2, t("No file was written")) {
+                return;
+            }
+            let ok = file.path().is_some_and(|p| crate::data::save_as::write(&p, text.as_bytes()).is_ok());
+            if ok && backup_whole::said_missing(w2.widget(), &made_of()) {
+                return;
+            }
             w2.toast(if ok { t("Settings exported.") } else { t("Couldn't write the file.") });
         });
     }));
     let w = win.clone();
     g.add(&widgets::nav_row(t("Import settings"), Some(t("Read them from a file exported by ProxCtrl")), Some("document-open-symbolic"), move || {
+        if !can(&w, t("Nothing was restored")) {
+            return;
+        }
         let d = gtk::FileDialog::builder().title(t("Import settings")).build();
         lock_ui::expect_return();
         let w2 = w.clone();
@@ -428,6 +452,8 @@ fn servers_content(win: &Window) -> gtk::Box {
         g.add(&widgets::switch_row(t("Read-only mode"), Some(t("Hide every action that changes something on this server")), Some("view-reveal-symbolic"), s.read_only, move |on| {
             if let Err(e) = servers::update(&id, |s| s.read_only = on) {
                 w.toast(&crate::ui::util::humanize(&e));
+                // The switch shows what counts.
+                servers::reload();
             }
         }));
         let (id, w) = (s.id.clone(), win.clone());
@@ -436,9 +462,11 @@ fn servers_content(win: &Window) -> gtk::Box {
         let rm = widgets::button_row(t("Remove server"), None, Some("user-trash-symbolic"), move || {
             let (id, w2) = (id.clone(), w.clone());
             widgets::confirm(&w, &f("Remove {a0}?", &[("a0", &name)]), Some(t("ProxCtrl forgets this server and deletes its saved token or password from the phone. Nothing changes on the server itself.")), t("Remove"), true, move || {
-                crate::notify::forget_server(&id);
                 match servers::remove(&id) {
-                    Ok(()) => session::changed(),
+                    Ok(()) => {
+                        crate::notify::forget_server(&id);
+                        session::changed();
+                    }
                     Err(e) => w2.toast(&crate::ui::util::humanize(&e)),
                 }
             });

@@ -947,7 +947,7 @@ impl Console {
                 dialog.save(Some(c.win.widget()), gtk::gio::Cancellable::NONE, move |r| {
                     if let Ok(file) = r {
                         if let Some(p) = file.path() {
-                            if std::fs::write(p, text.as_bytes()).is_err() {
+                            if crate::data::save_as::write(&p, text.as_bytes()).is_err() {
                                 w.toast(t("Something went wrong."));
                             }
                         }

@@ -89,6 +89,8 @@ fn content(win: &Window) -> gtk::Box {
         g.add(&widgets::switch_row(t("Read-only mode"), Some(t("Hide every action that changes something on this server")), Some("view-reveal-symbolic"), s.read_only, move |on| {
             if let Err(e) = servers::update(&id, |s| s.read_only = on) {
                 w.toast(&crate::ui::util::humanize(&e));
+                // The switch shows what counts.
+                servers::reload();
             }
         }));
         body.append(&g.root);

@@ -156,6 +156,7 @@ impl Screen {
         {
             let (me, long) = (Rc::downgrade(self), long.clone());
             press.connect_pressed(move |_, x, y| {
+                crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
                 let Some(me) = me.upgrade() else { return };
                 long.set(true);
                 me.pointer_at(4, x, y);

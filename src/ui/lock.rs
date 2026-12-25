@@ -9,59 +9,41 @@ use adw::prelude::*;
 use gtk::gio;
 use gtk::glib;
 
-use crate::data::{lock, prefs, servers};
+pub use crate::data::away::expect_return;
+use crate::data::{away, lock, prefs, servers};
 use crate::i18n::{f, t};
 use crate::rt;
+use crate::ui::cover::{self, own};
 use crate::ui::window::Window;
-
-thread_local! {
-    static BACKGROUND_AT: Cell<i64> = const { Cell::new(0) };
-    static EXPECT_AT: Cell<i64> = const { Cell::new(0) };
-    static EXEMPT: Cell<bool> = const { Cell::new(false) };
-    static SHOWN: Cell<bool> = const { Cell::new(false) };
-}
-
-fn now_ms() -> i64 {
-    glib::monotonic_time() / 1000
-}
-
-/// The app itself opens something else (file picker, browser, another Ctrl app): that trip doesn't
-/// count as leaving, unless you stay away for more than 5 minutes.
-pub fn expect_return() {
-    EXPECT_AT.with(|e| e.set(now_ms()));
-}
 
 fn timeout_ms() -> Option<i64> {
     prefs::load().lock_timeout_secs().map(|s| s * 1000)
 }
 
 pub fn on_background() {
-    if !lock::enabled() || !lock::is_open() {
-        return;
-    }
-    let now = now_ms();
-    BACKGROUND_AT.with(|b| b.set(now));
-    let expect = EXPECT_AT.with(|e| e.replace(0));
-    let exempt = expect > 0 && now - expect < 5_000;
-    EXEMPT.with(|e| e.set(exempt));
-    // "As soon as you leave" locks right away, so the key is gone while ProxCtrl is in the background.
-    if timeout_ms() == Some(0) && !exempt {
+    away::left();
+    // "As soon as you leave" locks without waiting for the return, so the key is gone while ProxCtrl
+    // is in the background.
+    away::when_gone(|| {
+        if lock::enabled() && lock::is_open() && timeout_ms() == Some(0) && away::must_lock(Some(0)) {
+            lock_now();
+        }
+    });
+}
+
+/// The window is about to come back on the screen: the lock covers it first.
+pub fn before_showing() {
+    if lock::enabled() && lock::is_open() && away::must_lock(timeout_ms()) {
         lock_now();
     }
 }
 
 pub fn on_foreground() {
-    let since = BACKGROUND_AT.with(|b| b.replace(0));
-    let exempt = EXEMPT.with(|e| e.replace(false));
-    if lock::enabled() && lock::is_open() && since > 0 {
-        if let Some(limit) = timeout_ms() {
-            let limit = if exempt { limit.max(5 * 60_000) } else { limit };
-            if now_ms() - since >= limit {
-                lock_now();
-            }
-        }
+    if lock::enabled() && lock::is_open() && away::must_lock(timeout_ms()) {
+        lock_now();
     }
-    if lock::enabled() && !lock::is_open() && !SHOWN.with(|s| s.get()) {
+    away::here();
+    if lock::enabled() && !lock::is_open() {
         if let Some(w) = Window::current() {
             lock_screen(&w);
         }
@@ -89,17 +71,21 @@ pub fn open_after_unlock(target: &str) {
 }
 
 fn unlocked(win: &Window) {
+    away::here();
     lock::mark_confirmed();
     // Seal any login left unsealed (ProxCtrl stopped between setting up the lock and sealing them).
     let _ = servers::reseal_all();
     servers::reload();
-    SHOWN.with(|s| s.set(false));
-    win.nav().pop_to_tag("home");
+    cover::hide(win.widget());
+    if lock::take_unsaved() {
+        win.toast(t("Unlocked, but this couldn't be saved. Is this phone's storage full?"));
+    }
     crate::data::session::changed();
     crate::notify::apply();
     for t in PENDING.with(|p| p.take()) {
         crate::ui::open_target(win, &t);
     }
+    crate::ui::window::tell_unreadable(win.widget());
 }
 
 // ---------------------------------------------------------------- the PIN pad
@@ -107,6 +93,7 @@ fn unlocked(win: &Window) {
 struct Pad {
     root: gtk::Box,
     message: gtk::Label,
+    room: gtk::Stack,
     dots: gtk::Box,
     pin: Rc<RefCell<String>>,
     confirm: gtk::Button,
@@ -128,17 +115,21 @@ fn pad(title: &str) -> Rc<Pad> {
     root.append(&gtk::Label::builder().label("VKNXWORKS · CTRL").css_classes(["lock-brand"]).build());
     root.append(&gtk::Label::builder().label(title).css_classes(["title-1"]).wrap(true).justify(gtk::Justification::Center).build());
     let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(30).css_classes(["dim-label"]).build();
-    root.append(&message);
+    message.set_valign(gtk::Align::Start);
+    let room = gtk::Stack::new();
+    room.add_child(&message);
+    room.set_visible_child(&message);
+    root.append(&room);
     let dots = gtk::Box::builder().spacing(10).halign(gtk::Align::Center).margin_top(6).margin_bottom(6).build();
     dots.set_size_request(-1, 16);
     root.append(&dots);
     let keys = gtk::Grid::builder().row_spacing(10).column_spacing(14).halign(gtk::Align::Center).build();
     root.append(&keys);
-    let confirm = gtk::Button::builder().label(t("OK")).css_classes(["pill", "suggested-action"]).halign(gtk::Align::Center).visible(false).build();
+    let confirm = gtk::Button::builder().label(t("OK")).css_classes(["pill", "suggested-action"]).halign(gtk::Align::Center).sensitive(false).opacity(0.0).build();
     let bottom = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(6).halign(gtk::Align::Center).build();
     root.append(&confirm);
     root.append(&bottom);
-    Rc::new(Pad { root, message, dots, pin: Rc::new(RefCell::new(String::new())), confirm, bottom, keys })
+    Rc::new(Pad { root, message, room, dots, pin: Rc::new(RefCell::new(String::new())), confirm, bottom, keys })
 }
 
 impl Pad {
@@ -155,6 +146,21 @@ impl Pad {
             }
             self.dots.append(&d);
         }
+    }
+    /// Keeps the room of the longest of [texts] above the digits, so the keys stay where they are when the text goes
+    /// or changes. (Only the page of a stack that shows is seen or read aloud; its size is that of the largest.)
+    fn keep_room(&self, texts: &[&str]) {
+        for x in texts {
+            let l = gtk::Label::builder().label(*x).wrap(true).justify(gtk::Justification::Center).max_width_chars(30).accessible_role(gtk::AccessibleRole::Presentation).build();
+            l.update_state(&[gtk::accessible::State::Hidden(true)]);
+            self.room.add_child(&l);
+        }
+    }
+    /// The button below the digits; its room stays while it is hidden, for the same reason.
+    fn show_confirm(&self, on: bool) {
+        self.confirm.set_sensitive(on);
+        self.confirm.set_opacity(if on { 1.0 } else { 0.0 });
+        self.confirm.update_state(&[gtk::accessible::State::Hidden(!on)]);
     }
     fn set_message(&self, text: &str, error: bool) {
         self.message.set_label(text);
@@ -175,8 +181,8 @@ impl Pad {
             }
             glib::ControlFlow::Continue
         });
-        // A short buzz through feedbackd, as Android's haptic feedback.
-        crate::ui::haptic("button-pressed");
+        // A wrong or refused PIN, as Android's haptic feedback.
+        crate::haptic::haptic(crate::app_id(), crate::haptic::FIRM);
     }
     /// Wires the digit keys: `changed` after every change.
     fn keypad(self: &Rc<Self>, changed: impl Fn() + 'static) {
@@ -199,6 +205,7 @@ impl Pad {
                         p.pop();
                     } else if p.len() < lock::PIN_MAX {
                         p.push_str(&k);
+                        crate::haptic::haptic(crate::app_id(), crate::haptic::TOUCH);
                     }
                 }
                 changed();
@@ -281,14 +288,79 @@ fn watch_lockout(p: &Rc<Pad>, normal: Rc<dyn Fn() -> String>) {
     start();
 }
 
+thread_local! {
+    /// The page that waits for the keyring shows; the number tells one from the next.
+    static WAITING: Cell<u32> = const { Cell::new(0) };
+    static LAST: Cell<u32> = const { Cell::new(0) };
+}
+
+/// It can't be read whether there is a lock, and only the keyring knows: nothing of the app until it says so.
+fn waiting(win: &Window) {
+    let page = adw::StatusPage::builder()
+        .icon_name("system-lock-screen-symbolic")
+        .title(t("Waiting for the keyring"))
+        .description(t("It isn't clear whether the app lock is on, because its file couldn't be read. This phone's keyring knows, and ProxCtrl goes on by itself as soon as it answers."))
+        .build();
+    let again = gtk::Button::builder().label(t("Try again")).css_classes(["pill", "suggested-action"]).halign(gtk::Align::Center).build();
+    page.set_child(Some(&again));
+    let nr = LAST.with(|l| l.replace(l.get() + 1)) + 1;
+    WAITING.with(|w| w.set(nr));
+    again.connect_clicked(move |b| {
+        b.set_sensitive(false);
+        let b = b.clone();
+        rt::spawn_local(async move {
+            crate::data::guard::ask_again();
+            ask_keyring(nr).await;
+            b.set_sensitive(true);
+        });
+    });
+    cover::show(win.widget(), &page);
+    rt::spawn_local(async move {
+        let mut wait = 3;
+        while WAITING.with(|w| w.get()) == nr {
+            glib::timeout_future_seconds(wait).await;
+            wait = (wait * 2).min(15);
+            ask_keyring(nr).await;
+        }
+    });
+}
+
+/// Asks the keyring about the lock, while page [nr] still waits.
+async fn ask_keyring(nr: u32) {
+    if WAITING.with(|w| w.get()) == nr {
+        settled(gio::spawn_blocking(lock::reconcile).await.unwrap_or(false));
+    }
+}
+
+/// The keyring was asked about the lock; [turned_on]: it is on because of what the keyring said.
+pub fn settled(turned_on: bool) {
+    let Some(win) = Window::current() else { return };
+    let win = &win;
+    if !lock::asking() && WAITING.with(|w| w.replace(0)) != 0 {
+        if lock::enabled() {
+            cover::hide(win.widget());
+            lock_screen(win);
+        } else {
+            unlocked(win);
+        }
+    } else if turned_on {
+        on_foreground();
+    }
+    // (The lock's file may have turned out to be damaged only now, and what was found before waited.)
+    crate::ui::window::tell_unreadable(win.widget());
+}
+
 /// The lock screen over the whole app, until the PIN or a fingerprint unlocks it.
 pub fn lock_screen(win: &Window) {
     // (While the keyring isn't there yet nothing shows that needs covering; start() asks for the PIN.)
     if win.waiting() {
         return;
     }
-    if SHOWN.with(|s| s.replace(true)) {
+    if cover::shown(win.widget()) {
         return;
+    }
+    if lock::asking() {
+        return waiting(win);
     }
     let p = pad(t("Locked"));
     let normal: Rc<dyn Fn() -> String> = Rc::new(|| {
@@ -298,6 +370,11 @@ pub fn lock_screen(win: &Window) {
         p.set_message(t("Couldn't delete everything, so the app lock stays on. Try again."), true);
     } else {
         p.set_message(&normal(), false);
+    }
+    // (Not of the one for a key that is gone: no PIN helps then.)
+    p.keep_room(&[&lockout_text(99_999_000), refused(lock::PinResult::Keyring)]);
+    if lock::biometric_enabled() {
+        p.keep_room(&[t("Couldn't unlock with your fingerprint. Use your PIN."), t("Enter your PIN. It's needed after a restart and every 72 hours.")]);
     }
     p.show_dots(lock::pin_length());
     let checking = Rc::new(Cell::new(false));
@@ -336,7 +413,7 @@ pub fn lock_screen(win: &Window) {
             if n > 0 {
                 p2.set_message(&normal(), false);
             }
-            p2.confirm.set_visible(n >= lock::PIN_MIN && n != lock::pin_length());
+            p2.show_confirm(n >= lock::PIN_MIN && n != lock::pin_length());
             if n == lock::pin_length() {
                 submit();
             }
@@ -388,8 +465,7 @@ pub fn lock_screen(win: &Window) {
         forgot.connect_clicked(move |_| forgot_pin(&win, &p));
     }
     watch_lockout(&p, normal.clone());
-    let page = adw::NavigationPage::builder().title(t("Locked")).tag("lock").can_pop(false).child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()).build();
-    win.nav().push(&page);
+    cover::show(win.widget(), &gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build());
     p.root.grab_focus();
     // Offered straight away on every lock, once the window is on screen.
     if bio {
@@ -400,7 +476,7 @@ pub fn lock_screen(win: &Window) {
 
 fn forgot_pin(win: &Window, p: &Rc<Pad>) {
     let (win2, p) = (win.clone(), p.clone());
-    crate::ui::widgets::confirm(
+    own(|| crate::ui::widgets::confirm(
         win,
         t("Forgot your PIN?"),
         Some(t("The PIN can't be recovered. The app lock can only go together with everything it protects. On this phone, ProxCtrl erases:\n\n• every server with its sign-in\n• the overview and guests kept for offline use\n• notification settings and the push address\n• ProxCtrl's other settings\n\nNothing changes on your Proxmox servers. ProxCtrl then starts again, as if it was just installed. You'll confirm with your phone's password first.")),
@@ -408,7 +484,7 @@ fn forgot_pin(win: &Window, p: &Rc<Pad>) {
         true,
         move || {
             let p = p.clone();
-            crate::ui::widgets::confirm(&win2, t("Erase it for good?"), Some(t("This can't be undone. ProxCtrl starts again, as if it was just installed.")), t("Erase everything"), true, move || {
+            own(|| crate::ui::widgets::confirm(&win2, t("Erase it for good?"), Some(t("This can't be undone. ProxCtrl starts again, as if it was just installed.")), t("Erase everything"), true, move || {
                 let p = p.clone();
                 rt::spawn_local(async move {
                     // Only the phone's owner may reset it: the phone's own password, through its polkit prompt.
@@ -420,9 +496,9 @@ fn forgot_pin(win: &Window, p: &Rc<Pad>) {
                     crate::data::reset::start();
                     p.set_message(t("Something went wrong"), true);
                 });
-            });
+            }));
         },
-    );
+    ));
 }
 
 // ---------------------------------------------------------------- PIN screens
@@ -465,6 +541,10 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
             _ => t("Enter the same PIN again").into(),
         })
     };
+    p.keep_room(&[intro.as_str(), t("Too easy to guess. Try a less obvious PIN."), t("The PINs didn't match. Start again."), t("Couldn't save the PIN. Try again.")]);
+    if step.get() == 0 {
+        p.keep_room(&[&lockout_text(99_999_000), refused(lock::PinResult::Keyring), t("This phone's keyring didn't answer, so the lock is still on. Try again.")]);
+    }
     p.set_message(&message(), false);
     p.show_dots(0);
     let page = adw::NavigationPage::builder().title(title).child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()).build();
@@ -475,7 +555,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
             p.set_message(text, true);
             p.pin.borrow_mut().clear();
             p.show_dots(0);
-            p.confirm.set_visible(false);
+            p.show_confirm(false);
             p.shake();
         })
     };
@@ -504,7 +584,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                         }
                         p.pin.borrow_mut().clear();
                         p.show_dots(0);
-                        p.confirm.set_visible(false);
+                        p.show_confirm(false);
                         if req == Request::Disable {
                             // Secrets go back to keyring-only encryption, then every lock key is forgotten.
                             busy.set(true);
@@ -549,7 +629,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                     first.replace(pin);
                     p.pin.borrow_mut().clear();
                     p.show_dots(0);
-                    p.confirm.set_visible(false);
+                    p.show_confirm(false);
                     step.set(2);
                     p.set_message(&message(), false);
                 }
@@ -594,7 +674,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
             if n > 0 {
                 p2.set_message(&msg(), false);
             }
-            p2.confirm.set_visible(n >= lock::PIN_MIN);
+            p2.show_confirm(n >= lock::PIN_MIN);
             p2.confirm.set_label(if step.get() == 2 || (step.get() == 0 && req == Request::Disable) { t("Done") } else { t("Next") });
         });
     }
@@ -695,6 +775,11 @@ async fn confirm_prompt(win: &Window) -> bool {
     let (tx, rx) = async_channel::bounded::<bool>(1);
     let p = pad(t("Confirm the change"));
     let normal: Rc<dyn Fn() -> String> = Rc::new(|| t("ProxCtrl is about to change something on your server. Enter your app PIN or use your fingerprint.").into());
+    // (Not of the one for a key that is gone: no PIN helps then.)
+    p.keep_room(&[&normal(), &lockout_text(99_999_000), refused(lock::PinResult::Keyring)]);
+    if lock::biometric_enabled() {
+        p.keep_room(&[t("Couldn't unlock with your fingerprint. Use your PIN."), t("Enter your PIN. It's needed after a restart and every 72 hours.")]);
+    }
     p.set_message(&normal(), false);
     p.show_dots(lock::pin_length());
     let page = adw::NavigationPage::builder().title(t("Confirm the change")).child(&gtk::ScrolledWindow::builder().child(&p.root).hscrollbar_policy(gtk::PolicyType::Never).build()).build();
@@ -750,7 +835,7 @@ async fn confirm_prompt(win: &Window) -> bool {
             if n > 0 {
                 p2.set_message(&normal(), false);
             }
-            p2.confirm.set_visible(n >= lock::PIN_MIN && n != lock::pin_length());
+            p2.show_confirm(n >= lock::PIN_MIN && n != lock::pin_length());
             if n == lock::pin_length() {
                 submit();
             }

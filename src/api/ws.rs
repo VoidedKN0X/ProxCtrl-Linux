@@ -49,10 +49,7 @@ pub async fn connect(pve: &Pve, path: &str, query: &[(&str, &str)]) -> Result<(R
     let headers = pve.ws_headers().await?;
     let host = u.host_str().ok_or(PveError::Unreachable("host".into()))?.trim_matches(|c| c == '[' || c == ']').to_string();
     let port = u.port_or_known_default().unwrap_or(if https { 443 } else { 80 });
-    let tcp = tokio::time::timeout(std::time::Duration::from_secs(15), tokio::net::TcpStream::connect((host.as_str(), port)))
-        .await
-        .map_err(|_| PveError::Unreachable("timeout".into()))?
-        .map_err(|_| PveError::Unreachable("connect".into()))?;
+    let tcp = super::dial::connect(&host, port, std::time::Duration::from_secs(15)).await.map_err(|_| PveError::Unreachable("connect".into()))?;
     let _ = tcp.set_nodelay(true);
     let mut stream: Box<dyn Stream> = if https {
         let pin = pve.server().cert_pin.clone();

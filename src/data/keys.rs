@@ -70,6 +70,9 @@ pub fn find(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, ()> {
         keyring(kind, Secret::Put { label: label(kind), value: v.into_bytes() }).await.ok_or(())?;
         Ok(Some(k))
     })?;
+    if kind == CREDENTIALS {
+        GONE.store(key.is_none(), std::sync::atomic::Ordering::SeqCst);
+    }
     if let (Some(key), Ok(mut c)) = (key, CACHE.lock()) {
         c.get_or_insert_with(HashMap::new).insert(kind, key);
     }
@@ -124,11 +127,48 @@ pub fn encrypt_secret(plain: &str) -> anyhow::Result<String> {
     Ok(b64(&seal(&key, plain.as_bytes())))
 }
 
+/// The key of the saved secrets. The window never waits for a keyring that doesn't answer: it gets None after
+/// 2 s, and everything is read again once the answer is there.
+fn credentials() -> Option<[u8; 32]> {
+    use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+    if !gtk::glib::MainContext::default().is_owner() {
+        return get(CREDENTIALS, false);
+    }
+    if let Some(k) = CACHE.lock().ok().and_then(|c| c.as_ref().and_then(|m| m.get(CREDENTIALS).copied())) {
+        return Some(k);
+    }
+    static ASKING: AtomicBool = AtomicBool::new(false);
+    if ASKING.swap(true, SeqCst) {
+        return None;
+    }
+    let (tx, rx) = std::sync::mpsc::sync_channel(0);
+    std::thread::spawn(move || {
+        let k = get(CREDENTIALS, false);
+        ASKING.store(false, SeqCst);
+        if tx.send(k).is_err() && k.is_some() {
+            gtk::glib::MainContext::default().invoke(|| {
+                crate::api::forget_clients();
+                super::servers::reload();
+            });
+        }
+    });
+    rx.recv_timeout(std::time::Duration::from_secs(2)).ok().flatten()
+}
+
+/// The keyring answered that it has no key for the saved secrets: they are lost, and waiting doesn't help.
+static GONE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The keyring hasn't given the key of the saved secrets (yet): "" from [decrypt_secret] then says nothing about
+/// the secret.
+pub fn credentials_missing() -> bool {
+    !GONE.load(std::sync::atomic::Ordering::SeqCst) && !CACHE.lock().is_ok_and(|c| c.as_ref().is_some_and(|m| m.contains_key(CREDENTIALS)))
+}
+
 /// The saved secret; "" when it can't be decrypted.
 pub fn decrypt_secret(enc: &str) -> String {
     if enc.is_empty() {
         return String::new();
     }
-    let Some(key) = get(CREDENTIALS, false) else { return String::new() };
+    let Some(key) = credentials() else { return String::new() };
     unb64(enc).and_then(|d| open(&key, &d)).and_then(|p| String::from_utf8(p).ok()).unwrap_or_default()
 }
