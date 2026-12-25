@@ -87,6 +87,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.18" date="2026-12-25">
+      <description>
+        <p>Users and access shows its list again instead of an error, and you can turn "Can sign in" on and off there. A damaged settings or server file is kept aside and reported; read-only mode stays on then, and so does Confirm changes when the app lock is on. Nothing is saved unencrypted while the phone's keyring doesn't answer. A change that couldn't be saved now says so. The PIN keys stay in place when the text above them changes. New: short vibrations in the same places as on Android; they follow the phone's feedback setting. Checked on a Fairphone 6 with a test server. Not tried: "Wake node", the clipboard, the fingerprint and a real Proxmox; the vibrations were seen as requests to the phone, not felt.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.18</url>
+    </release>
     <release version="1.0.17" date="2026-12-24">
       <description>
         <p>If your phone's keyring doesn't answer, ProxCtrl now opens its window right away and says what it's waiting for, with a Retry button. Before, no window appeared until it gave up waiting. It goes on by itself once the keyring answers. Source code and Report a bug now open this app's own page.</p>

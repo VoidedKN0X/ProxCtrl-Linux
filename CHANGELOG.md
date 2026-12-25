@@ -4,6 +4,10 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.18 (2026-12-26)
+
+Users and access shows its list again instead of an error, and you can turn "Can sign in" on and off there. A damaged settings or server file is kept aside and reported; read-only mode stays on then, and so does Confirm changes when the app lock is on. Nothing is saved unencrypted while the phone's keyring doesn't answer. A change that couldn't be saved now says so. The PIN keys stay in place when the text above them changes. **New:** short vibrations in the same places as on Android; they follow the phone's feedback setting. Checked on a Fairphone 6 with a test server. Not tried: "Wake node", the clipboard, the fingerprint and a real Proxmox; the vibrations were seen as requests to the phone, not felt.
+
 ## v1.0.17 (2026-12-24)
 
 If your phone's keyring doesn't answer, ProxCtrl now opens its window right away and says what it's waiting for, with a Retry button. Before, no window appeared until it gave up waiting. It goes on by itself once the keyring answers. Source code and Report a bug now open this app's own page.
