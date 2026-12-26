@@ -68,7 +68,7 @@ impl TaskTracker {
         icon.add_named(&gtk::Image::from_icon_name("dialog-error-symbolic"), Some("error"));
         icon.set_valign(gtk::Align::Start);
         row.append(&icon);
-        let title = gtk::Label::builder().xalign(0.0).wrap(true).hexpand(true).css_classes(["heading"]).build();
+        let title = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).hexpand(true).css_classes(["heading"]).build();
         row.append(&title);
         let close = gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text(t("Dismiss")).css_classes(["flat", "circular"]).valign(gtk::Align::Start).build();
         row.append(&close);
@@ -306,7 +306,7 @@ pub fn stale_banner(updated_at: i64, error: &anyhow::Error, retry: impl Fn() + '
     let icon = gtk::Image::from_icon_name("document-open-recent-symbolic");
     icon.set_valign(gtk::Align::Start);
     row.append(&icon);
-    let label = gtk::Label::builder().wrap(true).xalign(0.0).hexpand(true).build();
+    let label = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).build();
     row.append(&label);
     b.append(&row);
     let btn = gtk::Button::builder().label(t("Retry")).css_classes(["flat"]).halign(gtk::Align::End).build();
@@ -356,11 +356,11 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
             row.append(&icon);
             let texts = gtk::Box::new(gtk::Orientation::Vertical, 2);
             texts.append(&gtk::Label::builder().label(t("Connection problem")).xalign(0.0).css_classes(["heading"]).build());
-            texts.append(&gtk::Label::builder().label(crate::ui::util::error_message(&error, &server.host(), Some(server.auth))).wrap(true).xalign(0.0).build());
+            texts.append(&gtk::Label::builder().label(crate::ui::util::error_message(&error, &server.host(), Some(server.auth))).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build());
             texts.set_hexpand(true);
             row.append(&texts);
             b.append(&row);
-            let needs_setup = matches!(error, PveError::PinMismatch | PveError::NeedsSignIn | PveError::Unauthorized(_) | PveError::UntrustedCertificate);
+            let needs_setup = matches!(error, PveError::PinMismatch | PveError::NeedsSignIn | PveError::Damaged | PveError::Unauthorized(_) | PveError::UntrustedCertificate);
             let cert = matches!(error, PveError::PinMismatch | PveError::UntrustedCertificate);
             let label = if needs_setup { if cert { t("Check again") } else { t("Sign in again") } } else { t("Retry") };
             let btn = gtk::Button::builder().label(label).css_classes(["flat"]).halign(gtk::Align::End).build();
@@ -372,7 +372,19 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
                     session::refresh_access();
                 }
             });
-            b.append(&btn);
+            let line = adw::WrapBox::builder().child_spacing(4).line_spacing(4).align(1.0).build();
+            if matches!(error, PveError::Unauthorized(_)) {
+                // (Proxmox refused it: nothing sends it again by itself.)
+                let again = gtk::Button::builder().label(t("Retry")).css_classes(["flat"]).build();
+                let id = server.id.clone();
+                again.connect_clicked(move |_| {
+                    crate::refused::forget(&id);
+                    session::refresh_access();
+                });
+                line.append(&again);
+            }
+            line.append(&btn);
+            b.append(&line);
             holder.append(&b);
         }
     };
@@ -380,6 +392,29 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
     let f2 = fill.clone();
     session::watch_access(&holder, move || f2());
     holder
+}
+
+/// Whether a "⋮" menu inside `w` (or `w` itself) is open. A list that is made anew takes the open menu with it, so it waits.
+pub fn menu_open(w: &impl IsA<gtk::Widget>) -> bool {
+    let w = w.upcast_ref::<gtk::Widget>();
+    if let Some(b) = w.downcast_ref::<gtk::MenuButton>() {
+        return b.is_active() && b.is_mapped();
+    }
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        if menu_open(&x) {
+            return true;
+        }
+        c = x.next_sibling();
+    }
+    false
+}
+
+/// Waits until no menu inside `w` is open.
+pub async fn menu_closed(w: &impl IsA<gtk::Widget>) {
+    while menu_open(w) {
+        glib::timeout_future(std::time::Duration::from_millis(300)).await;
+    }
 }
 
 // ---------------------------------------------------------------- polling

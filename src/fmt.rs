@@ -96,12 +96,12 @@ fn local(epoch_s: i64) -> Option<glib::DateTime> {
 
 /// "12 Mar 2026".
 pub fn date(epoch_s: i64) -> String {
-    local(epoch_s).and_then(|d| d.format("%e %b %Y").ok()).map(|s| s.trim().to_string()).unwrap_or_default()
+    local(epoch_s).map(|d| crate::i18n::format_date(&d, "%e %b %Y")).unwrap_or_default()
 }
 
 /// "12 Mar 2026, 14:02".
 pub fn date_time(epoch_s: i64) -> String {
-    local(epoch_s).and_then(|d| d.format("%e %b %Y, %H:%M").ok()).map(|s| s.trim().to_string()).unwrap_or_default()
+    local(epoch_s).map(|d| crate::i18n::format_date(&d, "%e %b %Y, %H:%M")).unwrap_or_default()
 }
 
 /// "14:02" today, otherwise "12 Mar, 14:02".
@@ -110,7 +110,7 @@ pub fn short_time(epoch_s: i64) -> String {
     let today = glib::DateTime::now_local().ok();
     let same_day = today.as_ref().is_some_and(|n| n.year() == d.year() && n.day_of_year() == d.day_of_year());
     let f = if same_day { "%H:%M" } else { "%e %b, %H:%M" };
-    d.format(f).map(|s| s.trim().to_string()).unwrap_or_default()
+    crate::i18n::format_date(&d, f)
 }
 
 /// "14:02:33".

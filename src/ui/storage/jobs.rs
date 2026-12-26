@@ -183,7 +183,7 @@ impl Screen {
         b.set_margin_top(12);
         b.set_margin_bottom(12);
         let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-        head.append(&gtk::Label::builder().label(job.title()).xalign(0.0).hexpand(true).wrap(true).css_classes(["heading"]).build());
+        head.append(&gtk::Label::builder().label(job.title()).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
         head.append(&gtk::Label::builder().label(if job.enabled { t("Enabled") } else { t("Disabled") }).css_classes(["caption-heading", if job.enabled { "accent-text" } else { "muted" }]).build());
         b.append(&head);
         let small = |s: &str| widgets::text(s, &["caption", "muted"]);
@@ -240,8 +240,8 @@ impl Screen {
         b.append(&last);
         if writable {
             let buttons = adw::WrapBox::builder().child_spacing(8).line_spacing(8).margin_top(8).build();
-            let run = gtk::Button::builder().child(&adw::ButtonContent::builder().icon_name("media-playback-start-symbolic").label(t("Run now")).build()).sensitive(self.can_run() && !self.tracker.busy()).build();
-            let edit = gtk::Button::builder().child(&adw::ButtonContent::builder().icon_name("document-edit-symbolic").label(t("Edit")).build()).sensitive(self.can_edit(job) && !self.tracker.busy()).build();
+            let run = gtk::Button::builder().child(&widgets::wraps(adw::ButtonContent::builder().icon_name("media-playback-start-symbolic").label(t("Run now")).build())).sensitive(self.can_run() && !self.tracker.busy()).build();
+            let edit = gtk::Button::builder().child(&widgets::wraps(adw::ButtonContent::builder().icon_name("document-edit-symbolic").label(t("Edit")).build())).sensitive(self.can_edit(job) && !self.tracker.busy()).build();
             {
                 let (me, job) = (self.clone(), job.clone());
                 run.connect_clicked(move |_| me.confirm_run(&job));

@@ -60,7 +60,7 @@ fn content(win: &Window) -> gtk::Box {
     let texts = gtk::Box::new(gtk::Orientation::Vertical, 4);
     texts.set_hexpand(true);
     texts.set_valign(gtk::Align::Center);
-    texts.append(&gtk::Label::builder().label(server.as_ref().map(|s| s.name.clone()).unwrap_or_else(|| t("Not connected").into())).xalign(0.0).wrap(true).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["title-2"]).build());
+    texts.append(&gtk::Label::builder().label(server.as_ref().map(|s| s.name.clone()).unwrap_or_else(|| t("Not connected").into())).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["title-2"]).build());
     match &server {
         Some(s) => {
             texts.append(&gtk::Label::builder().label(s.host()).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["data", "dim-label"]).build());

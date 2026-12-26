@@ -213,7 +213,7 @@ impl Screen {
             gtk::Entry::builder().text(&e.value).input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE).build().upcast()
         };
         b.append(&entry);
-        b.append(&gtk::Label::builder().label(&e.hint).wrap(true).xalign(0.0).css_classes(["caption", "muted"]).build());
+        b.append(&gtk::Label::builder().label(&e.hint).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption", "muted"]).build());
         let d = super::dialogs::form_dialog(&e.label, None, &b, t("Save"), false, true);
         let m = self.clone();
         d.connect_response(Some("ok"), move |_, _| {

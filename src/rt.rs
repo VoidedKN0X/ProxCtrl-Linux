@@ -39,17 +39,34 @@ where
     }
 }
 
-static TOUCHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Since when a finger is down.
+static TOUCHED: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+/// Until when a switch that was tapped still slides over: it reports its change only after that.
+static SLIDES: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+
+fn touched(since: Option<std::time::Instant>) {
+    *TOUCHED.lock().unwrap_or_else(|e| e.into_inner()) = since;
+}
 
 /// Notes whether a finger (or mouse button) is down in `win`, for [`run`].
 pub fn watch_touch(win: &impl gtk::prelude::IsA<gtk::Widget>) {
     use gtk::prelude::*;
     let c = gtk::EventControllerLegacy::new();
     c.set_propagation_phase(gtk::PropagationPhase::Capture);
-    c.connect_event(|_, e| {
+    let on_switch = std::cell::Cell::new(false);
+    c.connect_event(move |c, e| {
         match e.event_type() {
-            gtk::gdk::EventType::TouchBegin | gtk::gdk::EventType::ButtonPress => TOUCHED.store(true, std::sync::atomic::Ordering::Relaxed),
-            gtk::gdk::EventType::TouchEnd | gtk::gdk::EventType::TouchCancel | gtk::gdk::EventType::ButtonRelease => TOUCHED.store(false, std::sync::atomic::Ordering::Relaxed),
+            gtk::gdk::EventType::TouchBegin | gtk::gdk::EventType::ButtonPress => {
+                on_switch.set(c.widget().is_some_and(|w| is_switch(&w, e)));
+                touched(Some(std::time::Instant::now()));
+            }
+            gtk::gdk::EventType::TouchEnd | gtk::gdk::EventType::TouchCancel | gtk::gdk::EventType::ButtonRelease => {
+                if on_switch.replace(false) {
+                    *SLIDES.lock().unwrap_or_else(|e| e.into_inner()) = Some(std::time::Instant::now() + std::time::Duration::from_millis(300));
+                }
+                touched(None);
+            }
             _ => {}
         }
         gtk::glib::Propagation::Proceed
@@ -57,13 +74,29 @@ pub fn watch_touch(win: &impl gtk::prelude::IsA<gtk::Widget>) {
     win.add_controller(c);
 }
 
-/// An answer that comes in during a tap waits for the finger to lift (at most 0.6 s): the screens build
+/// Whether this press is on a switch or on the row of one.
+fn is_switch(win: &gtk::Widget, e: &gtk::gdk::Event) -> bool {
+    use adw::prelude::*;
+    let (Some((x, y)), Some(native)) = (e.position(), win.native()) else { return false };
+    let (dx, dy) = native.surface_transform();
+    let mut at = win.pick(x - dx, y - dy, gtk::PickFlags::DEFAULT);
+    while let Some(w) = at {
+        // (A row whose tap goes to its switch counts too.)
+        let row = w.downcast_ref::<adw::ActionRow>().and_then(|r| r.activatable_widget()).is_some_and(|a| a.is::<gtk::Switch>());
+        if row || w.is::<gtk::Switch>() || w.is::<adw::SwitchRow>() {
+            return true;
+        }
+        at = w.parent();
+    }
+    false
+}
+
+/// An answer that comes in during a tap waits for the finger to lift (at most 15 s, for one that never lifts as far as the window saw): the screens build
 /// their rows anew with it, and a row that goes away under the finger never gets its tap.
 async fn not_mid_tap() {
-    for _ in 0..12 {
-        if !TOUCHED.load(std::sync::atomic::Ordering::Relaxed) || !gtk::glib::MainContext::default().is_owner() {
-            return;
-        }
+    let down = || TOUCHED.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| t.elapsed().as_secs() < 15)
+        || SLIDES.lock().unwrap_or_else(|e| e.into_inner()).is_some_and(|t| std::time::Instant::now() < t);
+    while down() && gtk::glib::MainContext::default().is_owner() {
         gtk::glib::timeout_future(std::time::Duration::from_millis(50)).await;
     }
 }

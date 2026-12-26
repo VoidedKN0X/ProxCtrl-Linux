@@ -176,7 +176,7 @@ impl Rules {
         }
         list.append(&on);
         b.append(&list);
-        let hint = gtk::Label::builder().wrap(true).xalign(0.0).css_classes(["caption", "muted"]).build();
+        let hint = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption", "muted"]).build();
         b.append(&hint);
         b.append(&gtk::Label::builder().label(applies).wrap(true).xalign(0.0).css_classes(["caption", "muted"]).build());
         // A macro brings its own protocol and ports; ports need a protocol.

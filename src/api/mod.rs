@@ -33,13 +33,13 @@ pub mod ws;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use serde_json::Value;
 
 pub use json::J;
 
-use crate::data::servers::{self, AuthMethod, Secrets, Server};
+use crate::data::servers::{self, AuthMethod, Secrets, Server, Unreadable};
 
 pub const USER_AGENT: &str = concat!("ProxCtrl/", env!("CARGO_PKG_VERSION"), " (Linux)");
 
@@ -77,6 +77,8 @@ pub enum PveError {
     Locked,
     /// The saved login couldn't be read: the keyring doesn't answer.
     NoKey,
+    /// The saved login is damaged: nothing reads it any more.
+    Damaged,
     /// Any other error status from Proxmox (bad parameter, guest locked, …).
     Server(u16, Option<String>),
 }
@@ -97,6 +99,7 @@ impl std::fmt::Display for PveError {
             PveError::Cancelled => f.write_str("cancelled"),
             PveError::Locked => f.write_str("locked"),
             PveError::NoKey => f.write_str("keyring silent"),
+            PveError::Damaged => f.write_str("saved login damaged"),
             PveError::Server(c, d) => write!(f, "{c} {}", d.clone().unwrap_or_default()),
         }
     }
@@ -146,6 +149,16 @@ pub fn tls_problem(e: &(dyn std::error::Error + 'static)) -> Option<PveError> {
 
 // ---------------------------------------------------------------- clients
 
+/// What the server said to this sign-in last ([Pve::turn]).
+#[derive(Default)]
+struct Said {
+    taken: Option<Instant>,
+    /// How often it refused or wasn't reached, and which the last time.
+    failed: (u32, Option<PveError>),
+    /// How often an answer said nothing about the sign-in (a node that is off, a proxy).
+    unknown: u32,
+}
+
 struct Inner {
     server: Server,
     base: url::Url,
@@ -153,6 +166,9 @@ struct Inner {
     /// No read timeout: uploads wait as long as Proxmox checks the file.
     upload: reqwest::Client,
     secrets: Mutex<Option<Secrets>>,
+    /// Made with a sign-in that was just typed, not the saved one.
+    draft: bool,
+    said: Mutex<Said>,
     ticket_lock: tokio::sync::Mutex<()>,
 }
 
@@ -217,7 +233,9 @@ impl Pve {
             upload: http_client(&server.cert_pin, None),
             base,
             server,
+            draft: secrets.is_some(),
             secrets: Mutex::new(secrets),
+            said: Mutex::default(),
             ticket_lock: tokio::sync::Mutex::const_new(()),
         }))
     }
@@ -229,8 +247,8 @@ impl Pve {
     pub fn secrets(&self) -> Secrets {
         let mut g = self.0.secrets.lock().expect("secrets");
         if g.is_none() {
-            let s = servers::secrets(&self.0.server.id);
-            if self.empty(&s) {
+            let (s, whole) = servers::read_secrets(&self.0.server.id);
+            if !whole {
                 // (Never kept: the keyring may answer, or the app be unlocked, a moment later.)
                 return s;
             }
@@ -239,14 +257,91 @@ impl Pve {
         g.clone().unwrap_or_default()
     }
 
-    /// Nothing of the saved login could be read: no answer from the keyring, or the app is locked.
-    fn empty(&self, s: &Secrets) -> bool {
-        s.token_secret.is_empty() && s.password.is_empty() && s.ticket.is_empty() && !self.0.server.id.is_empty()
+    /// Why a part of the login that is needed is empty: it can't be read now, or `none` when there is none.
+    fn missing(&self, none: PveError) -> PveError {
+        match servers::unreadable(&self.0.server.id) {
+            Some(Unreadable::Locked) => PveError::Locked,
+            Some(Unreadable::NoKey) => PveError::NoKey,
+            Some(Unreadable::Damaged) => PveError::Damaged,
+            None => none,
+        }
     }
 
-    /// `s` is empty only because the keyring didn't answer.
-    fn unread(&self, s: &Secrets) -> bool {
-        self.empty(s) && servers::unread(&self.0.server.id)
+    /// The saved token or password as it stands in the file, for refused.rs; None for a sign-in that isn't saved yet.
+    fn stored(&self) -> Option<String> {
+        let s = &self.0.server;
+        if self.0.draft || s.id.is_empty() { None } else { servers::stored_login(&s.id, s.auth) }
+    }
+
+    /// Proxmox refused exactly this sign-in before: it isn't sent again by itself.
+    fn known_refused(&self) -> Result<(), PveError> {
+        match self.stored() {
+            Some(e) if crate::refused::is(&self.0.server.id, &e) => Err(PveError::Unauthorized(None)),
+            _ => Ok(()),
+        }
+    }
+
+    /// Before a request with the token. When Proxmox didn't take it lately, one goes ahead (while the guard lives) and
+    /// the others wait for its answer: a wrong token that goes out three times at once may block the address.
+    async fn turn(&self) -> Result<Option<tokio::sync::MutexGuard<'_, ()>>, PveError> {
+        let known = || {
+            let said = self.0.said.lock().expect("said");
+            (self.0.draft || said.taken.is_some_and(|t| t.elapsed().as_secs() < 600), said.failed.clone(), said.unknown)
+        };
+        self.known_refused()?;
+        let (taken, before, unknown) = known();
+        if taken {
+            return Ok(None);
+        }
+        let ahead = self.0.ticket_lock.lock().await;
+        self.known_refused()?;
+        match known() {
+            (true, ..) => Ok(None),
+            // The one that went ahead was refused or didn't reach the server: so would this one.
+            (_, (n, Some(e)), _) if n != before.0 => Err(e),
+            // Nothing said about the sign-in: nobody waits for that one by one.
+            (.., n) if n != unknown => Ok(None),
+            _ => Ok(Some(ahead)),
+        }
+    }
+
+    /// What Proxmox said to the token or the password.
+    fn told<T>(&self, r: &Result<T, PveError>) {
+        let id = &self.0.server.id;
+        let mut said = self.0.said.lock().expect("said");
+        match r {
+            Err(e @ PveError::Unauthorized(_)) => {
+                *said = Said { taken: None, failed: (said.failed.0 + 1, Some(e.clone())), ..*said };
+                if let Some(e) = self.stored() {
+                    crate::refused::remember(id, &e);
+                }
+            }
+            // (Any other answer of the server's own says that the sign-in was taken.)
+            Ok(_) | Err(PveError::Forbidden(_)) => {
+                if said.taken.replace(Instant::now()).is_none() && !self.0.draft && !id.is_empty() {
+                    crate::refused::forget(id);
+                }
+            }
+            Err(e @ (PveError::Unreachable(_) | PveError::UntrustedCertificate)) => said.failed = (said.failed.0 + 1, Some(e.clone())),
+            Err(_) => said.unknown += 1,
+        }
+    }
+
+    /// The headers that sign a request. An empty token or ticket is never sent: that counts as a wrong login.
+    fn signed(&self, write: bool) -> Result<Vec<(&'static str, String)>, PveError> {
+        let s = self.secrets();
+        match self.0.server.auth {
+            AuthMethod::Token if s.token_secret.is_empty() => Err(self.missing(PveError::Unauthorized(None))),
+            AuthMethod::Token => Ok(vec![("Authorization", format!("PVEAPIToken={}={}", self.0.server.token_id, s.token_secret))]),
+            AuthMethod::Ticket if s.ticket.is_empty() || (write && s.csrf.is_empty()) => Err(self.missing(PveError::NeedsSignIn)),
+            AuthMethod::Ticket => {
+                let mut h = vec![("Cookie", format!("PVEAuthCookie={}", s.ticket))];
+                if write {
+                    h.push(("CSRFPreventionToken", s.csrf));
+                }
+                Ok(h)
+            }
+        }
     }
 
     fn set_secrets(&self, s: Secrets) {
@@ -297,38 +392,16 @@ impl Pve {
         Ok(())
     }
 
-    fn authorize(&self, mut req: reqwest::RequestBuilder, write: bool) -> Result<reqwest::RequestBuilder, PveError> {
-        let s = self.secrets();
-        match self.0.server.auth {
-            AuthMethod::Token => {
-                if s.token_secret.is_empty() {
-                    return Err(if crate::data::lock::enabled() && !crate::data::lock::is_open() { PveError::Locked } else if self.unread(&s) { PveError::NoKey } else { PveError::Unauthorized(None) });
-                }
-                req = req.header("Authorization", format!("PVEAPIToken={}={}", self.0.server.token_id, s.token_secret));
-            }
-            AuthMethod::Ticket => {
-                req = req.header("Cookie", format!("PVEAuthCookie={}", s.ticket));
-                if write {
-                    req = req.header("CSRFPreventionToken", s.csrf);
-                }
-            }
-        }
-        Ok(req)
+    fn authorize(&self, req: reqwest::RequestBuilder, write: bool) -> Result<reqwest::RequestBuilder, PveError> {
+        Ok(self.signed(write)?.into_iter().fold(req, |r, (k, v)| r.header(k, v)))
     }
 
     /// Headers that sign a WebSocket upgrade (consoles); a ticket is renewed first if it's getting old.
-    pub async fn ws_headers(&self) -> Result<Vec<(String, String)>, PveError> {
+    pub async fn ws_headers(&self) -> Result<Vec<(&'static str, String)>, PveError> {
         if self.0.server.auth == AuthMethod::Ticket {
             self.ensure_fresh_ticket().await?;
         }
-        let s = self.secrets();
-        if self.unread(&s) {
-            return Err(PveError::NoKey);
-        }
-        Ok(match self.0.server.auth {
-            AuthMethod::Token => vec![("Authorization".into(), format!("PVEAPIToken={}={}", self.0.server.token_id, s.token_secret))],
-            AuthMethod::Ticket => vec![("Cookie".into(), format!("PVEAuthCookie={}", s.ticket))],
-        })
+        self.signed(false)
     }
 
     pub async fn get(&self, path: &str) -> Result<Value, PveError> {
@@ -356,15 +429,19 @@ impl Pve {
         if write {
             self.guard_write().await?;
         }
-        if self.0.server.auth == AuthMethod::Ticket {
-            self.ensure_fresh_ticket().await?;
+        if self.0.server.auth == AuthMethod::Token {
+            self.signed(write)?;
+            // (A change comes after a question, and may take long: nobody waits for it.)
+            let _ahead = if write { None } else { self.turn().await? };
+            self.known_refused()?;
+            let r = self.execute(method, path, query, &fields).await;
+            self.told(&r);
+            return r;
         }
+        self.ensure_fresh_ticket().await?;
         match self.execute(method.clone(), path, query, &fields).await {
-            Err(PveError::Unauthorized(d)) => {
+            Err(PveError::Unauthorized(_)) => {
                 // A ticket can be revoked or expire early (the node rebooted with a new key): sign in once more.
-                if self.0.server.auth != AuthMethod::Ticket {
-                    return Err(PveError::Unauthorized(d));
-                }
                 self.relogin().await?;
                 self.execute(method, path, query, &fields).await
             }
@@ -405,13 +482,14 @@ impl Pve {
 
     async fn ensure_fresh_ticket(&self) -> Result<(), PveError> {
         let s = self.secrets();
-        if !s.ticket.is_empty() && now_ms() - s.ticket_issued_at < RENEW_AFTER_MS {
+        // (A ticket without its second half can't sign a change.)
+        if !s.ticket.is_empty() && !s.csrf.is_empty() && now_ms() - s.ticket_issued_at < RENEW_AFTER_MS {
             return Ok(());
         }
         let _g = self.0.ticket_lock.lock().await;
         let s = self.secrets();
         let age = now_ms() - s.ticket_issued_at;
-        if !s.ticket.is_empty() && age < RENEW_AFTER_MS {
+        if !s.ticket.is_empty() && !s.csrf.is_empty() && age < RENEW_AFTER_MS {
             return Ok(());
         }
         if !s.ticket.is_empty() && age < TICKET_LIFETIME_MS {
@@ -433,16 +511,16 @@ impl Pve {
 
     async fn relogin_locked(&self) -> Result<(), PveError> {
         let s = self.secrets();
-        if s.password.is_empty() && crate::data::lock::enabled() && !crate::data::lock::is_open() && servers::any_sealed() {
-            return Err(PveError::Locked);
+        if s.password.is_empty() {
+            return Err(self.missing(PveError::NeedsSignIn));
         }
-        if self.unread(&s) {
-            return Err(PveError::NoKey);
-        }
-        if self.0.server.uses_tfa || s.password.is_empty() {
+        if self.0.server.uses_tfa {
             return Err(PveError::NeedsSignIn);
         }
-        let r = auth::request_ticket(&self.0.http, &self.0.server.url, &self.0.server.username, &s.password).await?;
+        self.known_refused()?;
+        let r = auth::request_ticket(&self.0.http, &self.0.server.url, &self.0.server.username, &s.password).await;
+        self.told(&r);
+        let r = r?;
         if r.need_tfa || r.ticket.is_empty() {
             return Err(PveError::NeedsSignIn);
         }
@@ -475,6 +553,7 @@ pub async fn parse(r: reqwest::Response) -> Result<Value, PveError> {
         .map(|p| String::from_utf8_lossy(p.as_bytes()).trim().to_string())
         .filter(|p| !p.is_empty())
         .or_else(|| status.canonical_reason().map(str::to_string));
+    let other = r.headers().get("www-authenticate").and_then(|v| v.to_str().ok()).is_some_and(|v| !v.to_ascii_lowercase().starts_with("bearer"));
     let text = r.text().await.map_err(|e| PveError::from_reqwest(&e))?;
     let json: Option<Value> = serde_json::from_str(&text).ok();
     let message = json.as_ref().and_then(|j| j.get("message")).and_then(|m| m.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
@@ -484,6 +563,8 @@ pub async fn parse(r: reqwest::Response) -> Result<Value, PveError> {
     let reason = message.or(phrase);
     if !status.is_success() {
         return Err(match status.as_u16() {
+            // (Proxmox neither asks for a browser's sign-in nor sends a web page here: that is a proxy in front of it.)
+            401 if other || text.trim_start().starts_with('<') => PveError::NotProxmox(reason),
             401 => PveError::Unauthorized(reason.or(errors)),
             403 => PveError::Forbidden(reason.or(errors)),
             code => {
@@ -538,6 +619,79 @@ mod tests {
     fn draft(url: String) -> Pve {
         let s = Server { url, token_id: "alex@pam!test".into(), ..Default::default() };
         Pve::new(s, Some(Secrets { token_secret: "example".into(), ..Default::default() }))
+    }
+
+    /// Taken long ago, and now a node that is off or a server that says nothing: the waiting ones don't go one by one.
+    #[tokio::test]
+    async fn waiting_isnt_one_by_one() {
+        for (answer, sent) in [("HTTP/1.1 595 No route to host\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 3), ("", 1)] {
+            let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let (mut pve, n) = (draft(format!("http://{}", l.local_addr().unwrap())), Arc::new(AtomicU32::new(0)));
+            let n2 = n.clone();
+            tokio::spawn(async move {
+                use tokio::io::{AsyncReadExt, AsyncWriteExt};
+                while let Ok((mut c, _)) = l.accept().await {
+                    n2.fetch_add(1, Ordering::SeqCst);
+                    tokio::spawn(async move {
+                        let _ = c.read(&mut [0u8; 4096]).await;
+                        tokio::time::sleep(std::time::Duration::from_millis(600)).await;
+                        let _ = c.write_all(answer.as_bytes()).await;
+                    });
+                }
+            });
+            Arc::get_mut(&mut pve.0).unwrap().draft = false;
+            pve.0.said.lock().unwrap().taken = Some(Instant::now().checked_sub(std::time::Duration::from_secs(700)).unwrap());
+            let start = Instant::now();
+            let all = tokio::join!(pve.get("/a"), pve.get("/b"), pve.get("/c"));
+            assert!(all.0.is_err() && all.1.is_err() && all.2.is_err());
+            assert!(start.elapsed().as_millis() < 1600, "{answer}: {:?}", start.elapsed());
+            assert_eq!(n.load(Ordering::SeqCst), sent, "{answer}");
+        }
+    }
+
+    /// Only Proxmox' own answer means that the sign-in is wrong, not that of a proxy in front of it.
+    #[tokio::test]
+    async fn whose_no_it_is() {
+        for (answer, own) in [
+            ("HTTP/1.1 401 authentication failure\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", true),
+            ("HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Basic realm=\"x\"\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", false),
+            ("HTTP/1.1 401 Unauthorized\r\nContent-Type: text/html\r\nContent-Length: 13\r\nConnection: close\r\n\r\n<html></html>", false),
+        ] {
+            let r = stand_in(answer).0.get("/version").await;
+            assert_eq!(matches!(r, Err(PveError::Unauthorized(_))), own, "{r:?}");
+            assert_eq!(matches!(r, Err(PveError::NotProxmox(_))), !own, "{r:?}");
+        }
+    }
+
+    #[tokio::test]
+    async fn a_wrong_token_goes_out_once() {
+        for (answer, sent) in [("HTTP/1.1 401 no\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", 1), ("HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"data\":{}}", 3)] {
+            let (mut pve, n) = stand_in(answer);
+            Arc::get_mut(&mut pve.0).unwrap().draft = false;
+            let all = tokio::join!(pve.get("/a"), pve.get("/b"), pve.get("/c"));
+            assert_eq!([all.0, all.1, all.2].iter().filter(|r| r.is_ok()).count(), if sent == 3 { 3 } else { 0 });
+            assert_eq!(n.load(Ordering::SeqCst), sent);
+        }
+    }
+
+    #[tokio::test]
+    async fn an_empty_login_is_never_sent() {
+        let ok = "HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"data\":{}}";
+        let (whole, n) = stand_in(ok);
+        let url = whole.server().url.clone();
+        whole.get("/version").await.unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        for auth in [AuthMethod::Token, AuthMethod::Ticket] {
+            let pve = Pve::new(Server { url: url.clone(), auth, ..Default::default() }, Some(Secrets::default()));
+            for r in [pve.get("/x").await.err(), pve.post("/x", Form::new()).await.err(), pve.ws_headers().await.err()] {
+                assert!(matches!(r, Some(PveError::Unauthorized(None) | PveError::NeedsSignIn)), "{r:?}");
+            }
+        }
+        // A ticket whose second half can't be read signs no change.
+        let half = Secrets { ticket: "t".into(), ticket_issued_at: now_ms(), ..Default::default() };
+        let pve = Pve::new(Server { url, auth: AuthMethod::Ticket, ..Default::default() }, Some(half));
+        assert!(pve.signed(false).is_ok() && matches!(pve.signed(true), Err(PveError::NeedsSignIn)));
+        assert_eq!(n.load(Ordering::SeqCst), 1);
     }
 
     #[tokio::test]

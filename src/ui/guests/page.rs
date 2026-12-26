@@ -301,6 +301,10 @@ impl Page {
         if *self.built.borrow() == key {
             return;
         }
+        // (With a menu open: at the next round.)
+        if parts::menu_open(&self.menu) || parts::menu_open(&self.body) {
+            return;
+        }
         self.built.replace(key);
         self.title.set_label(&guest.as_ref().map(|g| format!("{}  {}", g.vmid, g.name)).unwrap_or_else(|| self.r.vmid.to_string()));
         self.build_menu(guest.as_ref(), read_only, busy);
@@ -341,10 +345,10 @@ impl Page {
             h.add_css_class("guest-header");
             let line = gtk::Box::new(gtk::Orientation::Horizontal, 10);
             line.append(&parts::status_dot(if hibernated { "paused" } else { &state_s }));
-            line.append(&gtk::Label::builder().label(f("{a0} on {a1}", &[("a0", &state_label), ("a1", &self.r.node)])).xalign(0.0).hexpand(true).css_classes(["title-4"]).build());
+            line.append(&gtk::Label::builder().label(f("{a0} on {a1}", &[("a0", &state_label), ("a1", &self.r.node)])).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).css_classes(["title-4"]).build());
             if state_s == "running" {
                 if let Some(s) = st {
-                    line.append(&gtk::Label::builder().label(f("Up {a0}", &[("a0", &fmt::uptime(s.uptime))])).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["muted"]).build());
+                    line.append(&gtk::Label::builder().label(f("Up {a0}", &[("a0", &fmt::uptime(s.uptime))])).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).justify(gtk::Justification::Right).css_classes(["muted"]).build());
                 }
             }
             h.append(&line);
@@ -404,7 +408,7 @@ impl Page {
             }
             if d.status.as_ref().is_some_and(|s| s.status == "running") && session::can(&acl, "VM.Console") {
                 let b = gtk::Button::builder().css_classes(["console-button"]).margin_start(12).margin_end(12).margin_top(6).build();
-                b.set_child(Some(&adw::ButtonContent::builder().icon_name("utilities-terminal-symbolic").label(t("Open console")).build()));
+                b.set_child(Some(&widgets::wraps(adw::ButtonContent::builder().icon_name("utilities-terminal-symbolic").label(t("Open console")).build())));
                 let serial = if self.r.kind == GuestType::Qemu { d.config.as_ref().and_then(|c| c.serial_console()) } else { None };
                 let (w, r, title) = (self.win.clone(), self.r.clone(), format!("{} {}", g.vmid, g.name).trim().to_string());
                 b.connect_clicked(move |_| {
@@ -630,7 +634,7 @@ impl Page {
             }
             if can_edit {
                 let btn = gtk::Button::builder().css_classes(["flat"]).halign(gtk::Align::End).build();
-                btn.set_child(Some(&adw::ButtonContent::builder().icon_name("document-edit-symbolic").label(if notes.trim().is_empty() { t("Add notes") } else { t("Edit notes") }).build()));
+                btn.set_child(Some(&widgets::wraps(adw::ButtonContent::builder().icon_name("document-edit-symbolic").label(if notes.trim().is_empty() { t("Add notes") } else { t("Edit notes") }).build())));
                 let m = self.clone();
                 btn.connect_clicked(move |_| m.edit_notes());
                 b.append(&btn);
@@ -708,7 +712,7 @@ impl Page {
             }
             texts.append(&l);
             if let Some(s) = sub {
-                texts.append(&gtk::Label::builder().label(s).xalign(0.0).wrap(true).max_width_chars(28).css_classes(["caption", "muted"]).build());
+                texts.append(&gtk::Label::builder().label(s).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(28).css_classes(["caption", "muted"]).build());
             }
             row.append(&texts);
             btn.set_child(Some(&row));
@@ -965,7 +969,7 @@ fn usage_line(label: &str, value: &str, fraction: Option<f64>, warn: u32) -> gtk
     b.add_css_class("usage-line");
     let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     top.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    top.append(&gtk::Label::builder().label(value).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["caption", "muted"]).build());
+    top.append(&gtk::Label::builder().label(value).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).justify(gtk::Justification::Right).css_classes(["caption", "muted"]).build());
     if fraction.is_some() {
         top.append(&gtk::Label::builder().label(rows::pct(fraction)).css_classes(["heading", "numeric"]).build());
     }

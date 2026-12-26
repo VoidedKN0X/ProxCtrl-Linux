@@ -328,6 +328,10 @@ impl Tab {
     }
 
     fn render(self: &Rc<Self>) {
+        // (With the menu open: at the next round.)
+        if parts::menu_open(&self.menu) {
+            return;
+        }
         self.sync_key();
         self.render_menu();
         let ov = store::state();
@@ -518,11 +522,11 @@ impl Tab {
         b.add_css_class("info");
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
         row.append(&gtk::Image::from_icon_name("system-shutdown-symbolic"));
-        row.append(&gtk::Label::builder().label(f("{a0} can't be reached", &[("a0", &name)])).xalign(0.0).wrap(true).css_classes(["heading"]).build());
+        row.append(&gtk::Label::builder().label(f("{a0} can't be reached", &[("a0", &name)])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
         b.append(&row);
         b.append(&widgets::text(if configured { t("If it's turned off, wake it with Wake-on-LAN. Your phone has to be on the same network as the node.") } else { t("If it's turned off, ProxCtrl can wake it with Wake-on-LAN once you enter the node's MAC address.") }, &[]));
         let btn = gtk::Button::builder().css_classes(["pill"]).halign(gtk::Align::Start).build();
-        btn.set_child(Some(&adw::ButtonContent::builder().icon_name("system-shutdown-symbolic").label(if configured { t("Wake the node") } else { t("Set up Wake-on-LAN") }).build()));
+        btn.set_child(Some(&widgets::wraps(adw::ButtonContent::builder().icon_name("system-shutdown-symbolic").label(if configured { t("Wake the node") } else { t("Set up Wake-on-LAN") }).build())));
         let me = self.clone();
         btn.connect_clicked(move |_| if wol().is_some() { me.wake() } else { me.edit_wol() });
         b.append(&btn);
@@ -612,7 +616,7 @@ fn node_header(node: &str, state: &str, status: Option<&NodeStatus>) -> gtk::Box
     row.append(&dot);
     row.append(&gtk::Label::builder().label(node).xalign(0.0).hexpand(true).css_classes(["title-2"]).build());
     if let Some(s) = status.filter(|s| s.uptime > 0) {
-        row.append(&gtk::Label::builder().label(f("Up {a0}", &[("a0", &fmt::uptime(s.uptime))])).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["muted"]).build());
+        row.append(&gtk::Label::builder().label(f("Up {a0}", &[("a0", &fmt::uptime(s.uptime))])).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).justify(gtk::Justification::Right).css_classes(["muted"]).build());
     } else if state == "offline" {
         row.append(&gtk::Label::builder().label(t("Offline")).css_classes(["muted"]).build());
     }
@@ -625,7 +629,7 @@ fn node_header(node: &str, state: &str, status: Option<&NodeStatus>) -> gtk::Box
         if !s.kernel.is_empty() {
             l.push(f("Kernel {a0}", &[("a0", &s.kernel)]));
         }
-        let lab = gtk::Label::builder().label(l.join("  ·  ")).xalign(0.0).wrap(true).css_classes(["caption", "muted"]).margin_start(22).build();
+        let lab = gtk::Label::builder().label(l.join("  ·  ")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption", "muted"]).margin_start(22).build();
         b.append(&lab);
     }
     b
@@ -639,7 +643,7 @@ fn usage_line(label: &str, value: &str, fraction: Option<f64>, warn: u32) -> gtk
     b.set_margin_bottom(10);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    row.append(&gtk::Label::builder().label(value).wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["caption", "muted"]).build());
+    row.append(&gtk::Label::builder().label(value).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).justify(gtk::Justification::Right).css_classes(["caption", "muted"]).build());
     if let Some(fr) = fraction {
         row.append(&gtk::Label::builder().label(f("{a0}%", &[("a0", &fmt::percent(fr))])).css_classes(["heading"]).build());
     }

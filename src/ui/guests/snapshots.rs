@@ -79,6 +79,7 @@ impl Screen {
                     me.error.replace(Some(e));
                 }
             }
+            parts::menu_closed(&me.list).await;
             me.draw();
         });
     }

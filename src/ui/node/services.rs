@@ -73,6 +73,10 @@ impl Screen {
     }
 
     fn render(self: &Rc<Self>) {
+        // (With a menu open: at the next round.)
+        if parts::menu_open(&self.body) {
+            return;
+        }
         while let Some(c) = self.body.first_child() {
             self.body.remove(&c);
             crate::ui::release::removed(&c);

@@ -14,6 +14,7 @@ use crate::api::{Pve, PveError};
 use crate::data::session;
 use crate::i18n::{f, t};
 use crate::rt;
+use crate::ui::widgets;
 use crate::ui::window::Window;
 
 struct S {
@@ -330,7 +331,7 @@ fn render(body: &gtk::Box, step: usize, st: &St, ww: &std::rc::Weak<Wizard>, win
             let can_download = ts.as_ref().is_some_and(|id| session::can(&format!("/storage/{id}"), create::PRIV_TEMPLATE));
             let row = adw::WrapBox::builder().child_spacing(6).margin_start(12).margin_end(12).build();
             let dl = gtk::Button::builder().css_classes(["flat"]).sensitive(can_download).build();
-            dl.set_child(Some(&adw::ButtonContent::builder().icon_name("folder-download-symbolic").label(t("Download templates")).build()));
+            dl.set_child(Some(&widgets::wraps(adw::ButtonContent::builder().icon_name("folder-download-symbolic").label(t("Download templates")).build())));
             {
                 // The storage tab's template list; tap Refresh here after downloading one.
                 let (win, node, ts) = (win.clone(), s.node.clone(), ts.clone());

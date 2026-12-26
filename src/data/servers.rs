@@ -218,8 +218,13 @@ fn dec(stored: &str) -> String {
     if lock::is_sealed(&inner) { lock::open(&inner).unwrap_or_default() } else { inner }
 }
 
-fn sealed_as(s: &StoredSecrets, seal: bool) -> bool {
-    [&s.token, &s.password, &s.ticket, &s.csrf].iter().filter(|e| !e.is_empty()).all(|e| lock::is_sealed(&keys::decrypt_secret(e)) == seal)
+/// The stored secret `e` sealed with the app lock or not. What can't be read stays as it is: it never becomes an empty one.
+fn sealed_again(e: &str, seal: bool) -> anyhow::Result<String> {
+    if e.is_empty() || lock::is_sealed(&keys::decrypt_secret(e)) == seal {
+        return Ok(e.to_string());
+    }
+    let plain = dec(e);
+    if plain.is_empty() { Ok(e.to_string()) } else { enc(&plain, seal) }
 }
 
 fn has_sealed(f: &File) -> bool {
@@ -268,14 +273,46 @@ pub fn by_id(id: &str) -> Option<Server> {
 
 /// The decrypted secrets of `id` (any thread). Empty fields while sealed and locked.
 pub fn secrets(id: &str) -> Secrets {
-    let f = read_file();
-    let Some(s) = f.secrets.get(id) else { return Secrets::default() };
-    Secrets { token_secret: dec(&s.token), password: dec(&s.password), ticket: dec(&s.ticket), csrf: dec(&s.csrf), ticket_issued_at: s.ticket_at }
+    read_secrets(id).0
 }
 
-/// A saved login is there, but the keyring didn't give the key to read it. (After an attempt to read it.)
-pub fn unread(id: &str) -> bool {
-    keys::credentials_missing() && read_file().secrets.get(id).is_some_and(|s| [&s.token, &s.password, &s.ticket].iter().any(|e| !e.is_empty()))
+/// The same, and whether everything that is saved could be read.
+pub fn read_secrets(id: &str) -> (Secrets, bool) {
+    let f = read_file();
+    let Some(s) = f.secrets.get(id) else { return (Secrets::default(), true) };
+    let r = Secrets { token_secret: dec(&s.token), password: dec(&s.password), ticket: dec(&s.ticket), csrf: dec(&s.csrf), ticket_issued_at: s.ticket_at };
+    let whole = [(&s.token, &r.token_secret), (&s.password, &r.password), (&s.ticket, &r.ticket), (&s.csrf, &r.csrf)].iter().all(|(e, p)| e.is_empty() || !p.is_empty());
+    (r, whole)
+}
+
+/// The token or password of `id` as it stands encrypted in the file (any thread); None when there is none.
+pub fn stored_login(id: &str, auth: AuthMethod) -> Option<String> {
+    let s = read_file().secrets.remove(id)?;
+    Some(if auth == AuthMethod::Token { s.token } else { s.password }).filter(|e| !e.is_empty())
+}
+
+/// Why a saved login can't be read now.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unreadable {
+    /// Sealed with the app lock, and ProxCtrl is locked.
+    Locked,
+    /// The keyring didn't give the key.
+    NoKey,
+    /// It is damaged: nothing reads it any more.
+    Damaged,
+}
+
+/// None: all of it can be read, or nothing is saved.
+pub fn unreadable(id: &str) -> Option<Unreadable> {
+    let at = lock::locks();
+    if read_secrets(id).1 {
+        return None;
+    }
+    // (Asked after the attempt: a lock that came or went in between isn't damage.)
+    if lock::enabled() && (!lock::is_open() || lock::locks() != at) && any_sealed() {
+        return Some(Unreadable::Locked);
+    }
+    Some(if keys::credentials_missing() { Unreadable::NoKey } else { Unreadable::Damaged })
 }
 
 /// Whether any saved login is sealed with the app lock (so it can't be read while locked).
@@ -336,6 +373,7 @@ pub fn add(mut server: Server, secrets: &Secrets) -> anyhow::Result<Server> {
         }
         write_file(&f)?;
     }
+    crate::refused::forget(&server.id);
     after_change(true);
     Ok(server)
 }
@@ -370,7 +408,11 @@ pub fn save_secrets(of: &Server, s: &Secrets) {
     if seal && !lock::is_open() {
         return;
     }
-    if let Ok(st) = encode_secrets(s, seal) {
+    if let Ok(mut st) = encode_secrets(s, seal) {
+        // A password that couldn't be read when the ticket was renewed stays what it is.
+        if let Some(old) = f.secrets.get(id).filter(|_| s.password.is_empty()) {
+            st.password = old.password.clone();
+        }
         f.secrets.insert(id.to_string(), st);
         let _ = write_file(&f);
     }
@@ -388,6 +430,7 @@ pub fn remove(id: &str) -> anyhow::Result<()> {
         }
         write_file(&f)?;
     }
+    crate::refused::forget(id);
     crate::data::cache::forget_server(id);
     prefs::update(|p| {
         p.wol.remove(id);
@@ -428,12 +471,11 @@ fn reseal(seal: bool) -> anyhow::Result<()> {
     let mut changed = false;
     for id in ids {
         let st = f.secrets[&id].clone();
-        if sealed_as(&st, seal) {
-            continue;
+        let new = StoredSecrets { token: sealed_again(&st.token, seal)?, password: sealed_again(&st.password, seal)?, ticket: sealed_again(&st.ticket, seal)?, csrf: sealed_again(&st.csrf, seal)?, ticket_at: st.ticket_at };
+        if (&new.token, &new.password, &new.ticket, &new.csrf) != (&st.token, &st.password, &st.ticket, &st.csrf) {
+            f.secrets.insert(id, new);
+            changed = true;
         }
-        let plain = Secrets { token_secret: dec(&st.token), password: dec(&st.password), ticket: dec(&st.ticket), csrf: dec(&st.csrf), ticket_issued_at: st.ticket_at };
-        f.secrets.insert(id, encode_secrets(&plain, seal)?);
-        changed = true;
     }
     if changed {
         write_file(&f)?;
@@ -445,6 +487,31 @@ fn reseal(seal: bool) -> anyhow::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::address::normalize;
+
+    /// A damaged sign-in stays on the disk as it is when the app is unlocked or the lock is turned off.
+    #[test]
+    fn what_cannot_be_read_never_becomes_empty() {
+        use super::*;
+        let _one = lock::ONE.lock().unwrap_or_else(|e| e.into_inner());
+        keys::remember(keys::CREDENTIALS, [3; 32]);
+        lock::open_with([5; 32]);
+        let plain = enc("made-up", false).unwrap();
+        let sealed = sealed_again(&plain, true).unwrap();
+        assert!(sealed != plain && dec(&sealed) == "made-up" && lock::is_sealed(&keys::decrypt_secret(&sealed)));
+        assert_eq!(sealed_again(&sealed, true).unwrap(), sealed);
+        assert_eq!(dec(&sealed_again(&sealed, false).unwrap()), "made-up");
+        for e in [&plain, &sealed] {
+            let bad = format!("{}{}", if e.starts_with('A') { "B" } else { "A" }, &e[1..]);
+            for seal in [true, false] {
+                assert_eq!(sealed_again(&bad, seal).unwrap(), bad);
+            }
+        }
+        // Sealed with the key of a lock that is gone.
+        let other = keys::encrypt_secret(&{ lock::open_with([6; 32]); lock::seal("made-up").unwrap() }).unwrap();
+        lock::open_with([5; 32]);
+        assert_eq!(sealed_again(&other, false).unwrap(), other);
+        assert_eq!(sealed_again("", true).unwrap(), "");
+    }
 
     #[test]
     fn a_late_ticket_is_only_for_the_login_it_was_asked_with() {

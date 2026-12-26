@@ -49,6 +49,7 @@ mod i18n;
 mod intact;
 mod notify;
 mod ntfyctrl;
+mod refused;
 mod rt;
 mod saved;
 mod theme;
@@ -125,6 +126,7 @@ fn main() -> gtk::glib::ExitCode {
         app.add_action(&open);
         // NtfyCtrl wakes ProxCtrl for a push or a due check (see ntfyctrl.rs).
         ntfyctrl::install_action(app, notify::on_wake);
+        refused::keep_in(data::prefs::dir().join("refused"));
         notify::start(app);
     });
     app.connect_command_line(|app, cl| {
@@ -187,11 +189,18 @@ fn activate(app: &adw::Application, show: bool) {
     }
     if let Some(w) = ui::window::Window::current() {
         if show {
+            // Somebody is here: a sign-in that was refused goes out once more.
+            if !w.widget().is_visible() {
+                refused::start_anew();
+            }
             w.present();
         }
         return;
     }
     // Running on with the window closed is notify::apply()'s hold (only while it's wanted).
+    if show {
+        refused::start_anew();
+    }
     let win = ui::window::Window::new(app);
     win.open(show);
 }

@@ -29,6 +29,7 @@ pub fn error_message(e: &PveError, host: &str, auth: Option<AuthMethod>) -> Stri
         PveError::Cancelled => t("Cancelled: the change wasn't confirmed with your fingerprint or app PIN.").into(),
         PveError::CleartextBlocked(h) => f("Blocked an unencrypted (HTTP) connection to {a0}. ProxCtrl only uses HTTP for a server address you chose it for.", &[("a0", h)]),
         PveError::NoKey => t("This phone's keyring doesn't answer, so the saved sign-in can't be read now. Try again in a moment.").into(),
+        PveError::Damaged => t("This sign-in can't be read any more. Sign in again.").into(),
         PveError::Locked => t("ProxCtrl is locked. Unlock it and try again.").into(),
     };
     // Proxmox's own wording helps for permission and server errors; network errors' detail is noise.

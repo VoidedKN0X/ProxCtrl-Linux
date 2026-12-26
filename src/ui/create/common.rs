@@ -184,7 +184,7 @@ pub fn wlabel(parent: &gtk::Box, text: &str) {
 
 /// A short explanation inside a step.
 pub fn hint(parent: &gtk::Box, text: &str, error: bool) -> gtk::Label {
-    let l = gtk::Label::builder().label(text).xalign(0.0).wrap(true).css_classes(["caption"]).margin_start(22).margin_end(16).margin_top(2).margin_bottom(4).build();
+    let l = gtk::Label::builder().label(text).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption"]).margin_start(22).margin_end(16).margin_top(2).margin_bottom(4).build();
     l.add_css_class(if error { "error-text" } else { "muted" });
     parent.append(&l);
     l
@@ -404,13 +404,13 @@ pub fn missing_card(parent: &gtk::Box, missing: &[MissingPriv]) {
     b.add_css_class("stale");
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     head.append(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
-    head.append(&gtk::Label::builder().label(t("Your sign-in may not be allowed to do this")).wrap(true).xalign(0.0).css_classes(["heading"]).build());
+    head.append(&gtk::Label::builder().label(t("Your sign-in may not be allowed to do this")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["heading"]).build());
     b.append(&head);
     let or = format!(" {} ", t("or"));
     for m in missing {
         b.append(&gtk::Label::builder().label(f("{a0} on {a1}", &[("a0", &m.privs.join(&or)), ("a1", &m.path)])).wrap(true).xalign(0.0).css_classes(["caption", "mono"]).build());
     }
-    b.append(&gtk::Label::builder().label(t("ProxCtrl read these from your sign-in's permissions. You can still try; Proxmox decides and will say what's missing.")).wrap(true).xalign(0.0).css_classes(["caption"]).build());
+    b.append(&gtk::Label::builder().label(t("ProxCtrl read these from your sign-in's permissions. You can still try; Proxmox decides and will say what's missing.")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption"]).build());
     parent.append(&b);
 }
 
@@ -419,7 +419,7 @@ pub fn error_card(parent: &gtk::Box, e: &PveError) {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 4);
     b.add_css_class("banner");
     b.add_css_class("error");
-    b.append(&gtk::Label::builder().label(if matches!(e, PveError::NoAnswer) { t("No answer") } else if create::is_forbidden(e) { t("Your sign-in isn't allowed to do this") } else { t("Couldn't create it") }).wrap(true).xalign(0.0).css_classes(["heading"]).build());
+    b.append(&gtk::Label::builder().label(if matches!(e, PveError::NoAnswer) { t("No answer") } else if create::is_forbidden(e) { t("Your sign-in isn't allowed to do this") } else { t("Couldn't create it") }).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["heading"]).build());
     let s = session::active();
     let msg = crate::ui::util::error_message(e, &s.as_ref().map(|s| s.host()).unwrap_or_default(), s.map(|s| s.auth));
     b.append(&gtk::Label::builder().label(&msg).wrap(true).xalign(0.0).selectable(true).css_classes(["caption"]).build());

@@ -5,6 +5,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
+use std::sync::{Mutex, MutexGuard};
 
 use serde::{Deserialize, Serialize};
 
@@ -170,7 +171,12 @@ impl Prefs {
 }
 
 pub fn dir() -> PathBuf {
-    gtk::glib::user_config_dir().join("proxctrl")
+    // The unit tests have a folder of their own, on any machine.
+    #[cfg(test)]
+    let base = std::env::temp_dir().join(format!("proxctrl-tests-{}", std::process::id()));
+    #[cfg(not(test))]
+    let base = gtk::glib::user_config_dir();
+    base.join("proxctrl")
 }
 
 /// Offline copies and the background checks' notes (Android's noBackupFilesDir).
@@ -182,24 +188,34 @@ pub fn path() -> PathBuf {
     dir().join("settings.json")
 }
 
+/// The settings as they are now, one copy for all threads: a thread with an old copy of its own would write that whole
+/// over what was changed since (a protection that was turned on, for example).
+static CACHE: Mutex<Option<Prefs>> = Mutex::new(None);
+/// One change at a time.
+static CHANGING: Mutex<()> = Mutex::new(());
+
+fn cache() -> MutexGuard<'static, Option<Prefs>> {
+    CACHE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 thread_local! {
-    static CACHE: RefCell<Option<Prefs>> = const { RefCell::new(None) };
     static WATCHERS: RefCell<Vec<(gtk::glib::WeakRef<gtk::Widget>, std::rc::Weak<dyn Fn(&Prefs)>)>> = const { RefCell::new(Vec::new()) };
 }
 
-/// The settings (cached per thread; any thread may call it).
+/// The settings (any thread may call it).
 pub fn load() -> Prefs {
-    if let Some(p) = CACHE.try_with(|c| c.borrow().clone()).ok().flatten() {
+    if let Some(p) = cache().clone() {
         return p;
     }
     let p = read();
-    let _ = CACHE.try_with(|c| c.replace(Some(p.clone())));
-    p
+    // (Changed while it was read: that counts.)
+    cache().get_or_insert(p).clone()
 }
 
 /// Reads the file again (the background process and the window share it).
 pub fn reload() -> Prefs {
-    let _ = CACHE.try_with(|c| c.replace(None));
+    let _one = CHANGING.lock();
+    *cache() = None;
     load()
 }
 
@@ -217,9 +233,13 @@ fn read_from(path: &std::path::Path, lock_on: bool) -> Prefs {
 }
 
 /// False: it couldn't be written (which is said, saved.rs); the change then lasts until the app stops.
-pub fn save(p: &Prefs) -> bool {
+fn write(p: &Prefs) -> bool {
     let ok = crate::saved::json(p, |b| crate::intact::write(&path(), b));
-    let _ = CACHE.try_with(|c| c.replace(Some(p.clone())));
+    *cache() = Some(p.clone());
+    ok
+}
+
+fn tell_watchers(p: &Prefs) {
     let list: Vec<_> = WATCHERS
         .try_with(|w| {
             let mut w = w.borrow_mut();
@@ -230,14 +250,17 @@ pub fn save(p: &Prefs) -> bool {
     for f in list {
         f(p);
     }
-    ok
 }
 
 /// Changes the settings with `f` and saves them.
 pub fn update(f: impl FnOnce(&mut Prefs)) -> Prefs {
+    let one = CHANGING.lock();
     let mut p = load();
     f(&mut p);
-    save(&p);
+    write(&p);
+    // (Before the watchers: they may change something themselves.)
+    drop(one);
+    tell_watchers(&p);
     p
 }
 
@@ -251,6 +274,31 @@ pub fn watch(owner: &impl gtk::prelude::IsA<gtk::Widget>, f: impl Fn(&Prefs) + '
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A thread that has read the settings before a change doesn't bring the old ones back with a change of its own.
+    #[test]
+    fn a_change_on_another_thread_keeps_what_was_changed_since() {
+        assert!(path().starts_with(std::env::temp_dir()), "only in a test folder");
+        // (Open to the tests that aren't root.)
+        std::fs::create_dir_all(dir()).unwrap();
+        update(|p| p.reduce_transparency = false);
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let (ready, is_ready) = std::sync::mpsc::channel::<()>();
+        let other = std::thread::spawn(move || {
+            assert!(!load().reduce_transparency);
+            ready.send(()).unwrap();
+            wait.recv().unwrap();
+            assert!(load().reduce_transparency);
+            update(|p| p.theme = "BLACK".into());
+        });
+        is_ready.recv().unwrap();
+        update(|p| p.reduce_transparency = true);
+        go.send(()).unwrap();
+        other.join().unwrap();
+        for p in [load(), crate::intact::load::<Prefs>(&path())] {
+            assert!(p.reduce_transparency && p.theme == "BLACK");
+        }
+    }
 
     #[test]
     fn damaged_settings_keep_confirm_changes_on_while_the_lock_is() {

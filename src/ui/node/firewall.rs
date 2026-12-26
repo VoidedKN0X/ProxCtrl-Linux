@@ -440,7 +440,7 @@ fn ask(win: &Window, title: &str, first: Field, second: Option<Field>, on: impl 
     let col = gtk::Box::new(gtk::Orientation::Vertical, 8);
     col.append(&list);
     let hints: Vec<&str> = [Some(first), second].into_iter().flatten().map(Field::hint).collect();
-    col.append(&gtk::Label::builder().label(hints.join("\n")).wrap(true).xalign(0.0).css_classes(["caption", "muted"]).build());
+    col.append(&gtk::Label::builder().label(hints.join("\n")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption", "muted"]).build());
     let d = crate::ui::guests::dialogs::form_dialog(title, None, &col, t("Save"), false, false);
     let check: Rc<dyn Fn()> = {
         let (d, a, b) = (d.downgrade(), a.clone(), b.clone());

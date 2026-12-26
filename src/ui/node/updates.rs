@@ -78,7 +78,7 @@ impl Screen {
             b.add_css_class("stale");
             b.append(&gtk::Image::from_icon_name("system-reboot-symbolic"));
             let tx = gtk::Box::new(gtk::Orientation::Vertical, 2);
-            tx.append(&gtk::Label::builder().label(t("Reboot to use the new kernel")).xalign(0.0).css_classes(["heading"]).build());
+            tx.append(&gtk::Label::builder().label(t("Reboot to use the new kernel")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
             tx.append(&widgets::text(&f("Kernel {a0} is installed, but the node still runs {a1}.", &[("a0", &k.newest_installed.clone().unwrap_or_default()), ("a1", &k.running)]), &["caption"]));
             b.append(&tx);
             self.body.append(&b);
@@ -149,7 +149,7 @@ impl Screen {
         b.set_margin_start(16);
         b.set_margin_end(16);
         b.set_margin_bottom(16);
-        b.append(&gtk::Label::builder().label(f("{a0} → {a1}", &[("a0", &if u.old_version.is_empty() { "—".to_string() } else { u.old_version.clone() }), ("a1", &u.new_version)])).xalign(0.0).wrap(true).css_classes(["mono", "caption"]).build());
+        b.append(&gtk::Label::builder().label(f("{a0} → {a1}", &[("a0", &if u.old_version.is_empty() { "—".to_string() } else { u.old_version.clone() }), ("a1", &u.new_version)])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["mono", "caption"]).build());
         let stack = gtk::Stack::new();
         stack.add_named(&widgets::loading(), Some("loading"));
         b.append(&stack);

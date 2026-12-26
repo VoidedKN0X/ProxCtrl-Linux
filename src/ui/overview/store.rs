@@ -91,6 +91,10 @@ pub async fn refresh(force: bool) -> bool {
         return STATE.with(|s| s.borrow().error.is_none());
     }
     let id = pve.server().id.clone();
+    if force {
+        // Somebody asked for it: a sign-in that was refused goes out once more.
+        crate::refused::forget(&id);
+    }
     let d = Due {
         rrd: due("rrd", 60, force),
         storage: due("storage", 60, force),

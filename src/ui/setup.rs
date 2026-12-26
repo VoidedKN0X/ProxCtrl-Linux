@@ -146,7 +146,7 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
         let icon = gtk::Image::builder().icon_name("network-server-symbolic").pixel_size(30).css_classes(["hero"]).halign(gtk::Align::Start).build();
         icon.set_size_request(72, 72);
         intro.append(&icon);
-        intro.append(&gtk::Label::builder().label(t("Add your Proxmox server")).xalign(0.0).wrap(true).css_classes(["title-1"]).build());
+        intro.append(&gtk::Label::builder().label(t("Add your Proxmox server")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["title-1"]).build());
         intro.append(&widgets::text(t("ProxCtrl talks to the Proxmox VE API on your node. An API token that can only do what the app needs is the safest way in."), &["dim-label"]));
         if let Some(why) = crate::ui::backup_whole::why_empty(&servers::path(), false) {
             intro.append(&widgets::text(why, &["error-text"]));
@@ -621,7 +621,7 @@ fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, exist
     let icon = gtk::Image::builder().icon_name("network-server-symbolic").pixel_size(30).css_classes(["hero"]).halign(gtk::Align::Start).build();
     icon.set_size_request(72, 72);
     head.append(&icon);
-    head.append(&gtk::Label::builder().label(f("Connected to {a0}", &[("a0", &c.server.name)])).xalign(0.0).wrap(true).css_classes(["title-1"]).build());
+    head.append(&gtk::Label::builder().label(f("Connected to {a0}", &[("a0", &c.server.name)])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["title-1"]).build());
     let v = if c.version.is_empty() { "?".to_string() } else { c.version.clone() };
     head.append(&widgets::text(&format!("{}  ·  {}", f("Proxmox VE {a0}", &[("a0", &v)]), f("Signed in as {a0}", &[("a0", &c.server.auth_id())])), &["dim-label"]));
     result_box.append(&head);
@@ -647,6 +647,7 @@ fn show_connected(win: &Window, result_box: &gtk::Box, stack: &gtk::Stack, exist
         b.set_sensitive(false);
         match servers::add(s, &c.secrets) {
             Ok(saved) => {
+                crate::notify::saved_anew(&saved.id);
                 session::switch_to(&saved.id);
                 if editing {
                     win.pop();

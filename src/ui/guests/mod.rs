@@ -168,7 +168,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     sel_top.set_margin_start(8);
     sel_top.set_margin_end(8);
     let clear_btn = gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text(t("Clear selection")).css_classes(["flat"]).build();
-    let count = gtk::Label::builder().xalign(0.0).hexpand(true).css_classes(["title-2"]).build();
+    let count = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).css_classes(["title-2"]).build();
     let all_btn = gtk::Button::builder().icon_name("edit-select-all-symbolic").tooltip_text(t("Select all")).css_classes(["flat"]).build();
     sel_top.append(&clear_btn);
     sel_top.append(&count);
@@ -376,7 +376,7 @@ impl Tab {
         let running = st.guests.iter().filter(|g| g.is_running()).count();
         let sum = gtk::Box::new(gtk::Orientation::Horizontal, 8);
         sum.add_css_class("guest-summary");
-        sum.append(&gtk::Label::builder().label(f("{a0} containers  ·  {a1} VMs  ·  {a2} running", &[("a0", &lxc), ("a1", &vms), ("a2", &running)])).xalign(0.0).hexpand(true).css_classes(["caption", "muted"]).build());
+        sum.append(&gtk::Label::builder().label(f("{a0} containers  ·  {a1} VMs  ·  {a2} running", &[("a0", &lxc), ("a1", &vms), ("a2", &running)])).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).css_classes(["caption", "muted"]).build());
         if shown.len() != st.guests.len() {
             sum.append(&gtk::Label::builder().label(f("{a0} of {a1} shown", &[("a0", &shown.len()), ("a1", &st.guests.len())])).css_classes(["caption", "accent-text"]).build());
         }

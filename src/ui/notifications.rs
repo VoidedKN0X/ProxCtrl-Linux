@@ -165,7 +165,7 @@ fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
             let sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&cmd).build();
             b.append(&sc);
             let copy = gtk::Button::builder().halign(gtk::Align::Start).build();
-            copy.set_child(Some(&adw::ButtonContent::builder().icon_name("edit-copy-symbolic").label(t("Copy commands")).build()));
+            copy.set_child(Some(&widgets::wraps(adw::ButtonContent::builder().icon_name("edit-copy-symbolic").label(t("Copy commands")).build())));
             let (w, c2) = (win.clone(), commands.clone());
             copy.connect_clicked(move |_| widgets::copy(&w, &c2));
             b.append(&copy);

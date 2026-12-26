@@ -459,20 +459,29 @@ async fn check_server(server: &Server, pve: &Pve, cfg: &Config, prev: CheckState
     }
 }
 
+fn refused_key(server_id: &str) -> String {
+    format!("{server_id}:refused")
+}
+
 /// The server couldn't be read: notify after two failed checks in a row, so a short Wi-Fi drop doesn't.
 fn unreachable(server: &Server, cfg: &Config, prev: CheckState, e: PveError, now: i64) -> CheckResult {
-    // The keyring didn't answer: that says nothing about the server.
-    if matches!(e, PveError::NoKey) {
+    // The keyring didn't answer, or the app locked meanwhile: that says nothing about the server.
+    if matches!(e, PveError::NoKey | PveError::Locked) {
         return CheckResult { post: vec![], cancel: BTreeSet::new(), state: CheckState { last_check_at: now, last_result: "Error".into(), ..prev } };
     }
     let count = prev.unreachable_count + 1;
-    let key = format!("{}:unreachable", server.id);
-    let sign_in = matches!(e, PveError::Unauthorized(_) | PveError::NeedsSignIn | PveError::PinMismatch | PveError::UntrustedCertificate);
-    let notify = cfg.p.event_on(EV_UNREACHABLE) && !prev.active.contains(&key) && (sign_in || count >= 2);
+    let refused = matches!(e, PveError::Unauthorized(_));
+    let unreachable = format!("{}:unreachable", server.id);
+    let key = if refused { refused_key(&server.id) } else { unreachable.clone() };
+    let sign_in = matches!(e, PveError::Unauthorized(_) | PveError::NeedsSignIn | PveError::Damaged | PveError::PinMismatch | PveError::UntrustedCertificate);
+    // (Refused: that server isn't checked any more until ProxCtrl is opened, so that is said whatever is on.)
+    let notify = (refused || cfg.p.event_on(EV_UNREACHABLE)) && !prev.active.contains(&key) && (sign_in || count >= 2);
     let mut post = vec![];
     let (name, host) = (server.display_name(), server.host());
     if notify {
-        let (sev, title, text) = if sign_in {
+        let (sev, title, text) = if matches!(e, PveError::Damaged) {
+            (Severity::Warning, f("Can't sign in to {a0}", &[("a0", &name)]), t("This sign-in can't be read any more. Sign in again.").to_string())
+        } else if sign_in {
             (Severity::Warning, f("Can't sign in to {a0}", &[("a0", &name)]), f("{a0} rejected the sign-in or its certificate changed. Open ProxCtrl to fix it.", &[("a0", &host)]))
         } else {
             (Severity::Critical, f("Can't reach {a0}", &[("a0", &name)]), f("The last two checks couldn't connect to {a0}. The node may be down or your phone may be off its network.", &[("a0", &host)]))
@@ -481,18 +490,20 @@ fn unreachable(server: &Server, cfg: &Config, prev: CheckState, e: PveError, now
     }
     // Keep the other conditions as they were: we don't know whether they changed.
     let mut active = prev.active.clone();
+    // (It answered: "Can't reach" isn't so any more.)
+    let cancel: BTreeSet<String> = if refused && active.remove(&unreachable) { [unreachable].into() } else { BTreeSet::new() };
     if notify {
         active.insert(key);
     }
     let result = match e {
         PveError::Unreachable(_) => "Unreachable",
         PveError::Unauthorized(_) => "Unauthorized",
-        PveError::NeedsSignIn => "NeedsSignIn",
+        PveError::NeedsSignIn | PveError::Damaged => "NeedsSignIn",
         PveError::PinMismatch => "PinMismatch",
         PveError::UntrustedCertificate => "UntrustedCertificate",
         _ => "Error",
     };
-    CheckResult { post, cancel: BTreeSet::new(), state: CheckState { active, unreachable_count: count, last_check_at: now, last_result: result.into(), ..prev } }
+    CheckResult { post, cancel, state: CheckState { active, unreachable_count: count, last_check_at: now, last_result: result.into(), ..prev } }
 }
 
 // ---------------------------------------------------------------- notes per server
@@ -502,9 +513,24 @@ pub fn last_check(server_id: &str) -> CheckState {
     cache::read_json::<CheckState>("notify", server_id).unwrap_or_default()
 }
 
+/// The sign-in was saved anew: the notification about the refused one goes.
+pub fn saved_anew(id: &str) {
+    let mut st = last_check(id);
+    if st.active.remove(&refused_key(id)) {
+        cache::write_json("notify", id, &st);
+        if let Some(app) = APP.with(|a| a.borrow().clone()) {
+            crate::ntfyctrl::withdraw(&app, &refused_key(id));
+        }
+    }
+}
+
 /// Withdraws every notification about a server and forgets its checker notes (when it's removed).
 pub fn forget_server(id: &str) {
-    let st = last_check(id);
+    withdraw_all(id, &last_check(id));
+}
+
+/// The same with the notes read before the server was removed (that takes them along).
+pub fn withdraw_all(id: &str, st: &CheckState) {
     if let Some(app) = APP.with(|a| a.borrow().clone()) {
         for k in st.active.iter().map(|k| base(k)).collect::<BTreeSet<_>>() {
             crate::ntfyctrl::withdraw(&app, &k);
@@ -990,5 +1016,57 @@ pub fn start(app: &adw::Application) {
     if prefs::load().notify_polling && !crate::ntfyctrl::in_use() {
         // A first check soon after start (login), so nothing waits for the first interval.
         glib::timeout_add_seconds_local_once(20, check_now);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn quiet() -> Config {
+        Config { p: prefs::Prefs { notify_disabled: [EV_UNREACHABLE.to_string()].into_iter().collect(), ..Default::default() }, many_servers: false }
+    }
+
+    fn keys(r: &CheckResult) -> Vec<String> {
+        r.post.iter().map(|a| a.key.clone()).collect()
+    }
+
+    #[test]
+    fn a_refusal_is_said_once_whatever_is_on() {
+        let s = Server { id: "s1".into(), url: "https://pve.example:8006".into(), ..Default::default() };
+        let no = || PveError::Unauthorized(None);
+        let gone = || PveError::Unreachable("gone".into());
+        // "Server unreachable" is off: only the refusal is said, and by the second check nothing.
+        let r = unreachable(&s, &quiet(), CheckState::default(), gone(), 1);
+        let r = unreachable(&s, &quiet(), r.state, gone(), 2);
+        assert!(r.post.is_empty());
+        let r = unreachable(&s, &quiet(), r.state, no(), 3);
+        assert_eq!(keys(&r), ["s1:refused"]);
+        assert!(unreachable(&s, &quiet(), r.state, no(), 4).post.is_empty());
+        // "Can't reach" is up when the server refuses: that one goes, and the refusal is said.
+        let on = Config { p: prefs::Prefs::default(), many_servers: false };
+        let r = unreachable(&s, &on, CheckState::default(), gone(), 1);
+        let r = unreachable(&s, &on, r.state, gone(), 2);
+        assert_eq!(keys(&r), ["s1:unreachable"]);
+        let r = unreachable(&s, &on, r.state, no(), 3);
+        assert!(keys(&r) == ["s1:refused"] && r.cancel.contains("s1:unreachable"));
+        assert!(unreachable(&s, &on, r.state, no(), 4).post.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_check_that_works_takes_the_refusal_away() {
+        use std::io::{Read, Write};
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let s = Server { id: "s1".into(), url: format!("http://{}", l.local_addr().unwrap()), token_id: "alice@pam!test".into(), ..Default::default() };
+        std::thread::spawn(move || {
+            for mut c in l.incoming().flatten() {
+                let _ = c.read(&mut [0u8; 4096]);
+                let _ = c.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 11\r\nConnection: close\r\n\r\n{\"data\":[]}");
+            }
+        });
+        let pve = Pve::new(s.clone(), Some(crate::data::servers::Secrets { token_secret: "example".into(), ..Default::default() }));
+        let was = CheckState { active: ["s1:refused".to_string()].into(), ..Default::default() };
+        let r = check_server(&s, &pve, &quiet(), was).await;
+        assert!(r.cancel.contains("s1:refused") && r.state.active.is_empty());
     }
 }

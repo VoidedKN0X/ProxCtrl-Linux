@@ -36,15 +36,72 @@ pub fn page_with_title(title: &str, content: &impl IsA<gtk::Widget>) -> (adw::Na
     (adw::NavigationPage::builder().title(if title.is_empty() { "ProxCtrl" } else { title }).child(&tv).build(), header, title_l)
 }
 
+/// Around the title of a top bar. The bar asks how wide the title must be at the bar's height; the answer was the whole
+/// second line, so that a wide title lay under the button at the other end. Here it only hears what fits beside it.
+mod title_slot {
+    use gtk::glib;
+    use gtk::prelude::*;
+    use gtk::subclass::prelude::*;
+
+    #[derive(Default)]
+    pub struct Imp;
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for Imp {
+        const NAME: &'static str = "CtrlTitleSlot";
+        type Type = Slot;
+        type ParentType = gtk::Widget;
+    }
+
+    impl ObjectImpl for Imp {
+        fn dispose(&self) {
+            while let Some(c) = self.obj().first_child() {
+                c.unparent();
+            }
+        }
+    }
+
+    impl WidgetImpl for Imp {
+        fn request_mode(&self) -> gtk::SizeRequestMode {
+            gtk::SizeRequestMode::HeightForWidth
+        }
+
+        fn measure(&self, o: gtk::Orientation, size: i32) -> (i32, i32, i32, i32) {
+            let Some(l) = self.obj().first_child().filter(|l| l.should_layout()) else { return (0, 0, -1, -1) };
+            let (min, natural, ..) = l.measure(o, if o == gtk::Orientation::Horizontal { -1 } else { size });
+            (min, natural, -1, -1)
+        }
+
+        fn size_allocate(&self, width: i32, height: i32, _: i32) {
+            if let Some(l) = self.obj().first_child().filter(|l| l.should_layout()) {
+                l.allocate(width, height, -1, None);
+            }
+        }
+    }
+
+    glib::wrapper! {
+        pub struct Slot(ObjectSubclass<Imp>) @extends gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+    }
+
+    impl Default for Slot {
+        fn default() -> Self {
+            glib::Object::new()
+        }
+    }
+}
+
 /// The top bar of a pushed screen (ScreenTopBar, CtrlSquareButton): back goes back a page.
 pub fn back_bar(title: &str) -> (adw::HeaderBar, gtk::Label) {
     let header = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
     header.set_title_widget(Some(&gtk::Box::new(gtk::Orientation::Horizontal, 0)));
     let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button"]).valign(gtk::Align::Center).action_name("navigation.pop").build();
     header.pack_start(&back);
-    let title_l = gtk::Label::builder().label(title).xalign(0.0).max_width_chars(26 * 98304 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304)).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).valign(gtk::Align::Center).css_classes(["back-title"]).build();
+    let dpi = gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304);
+    let title_l = gtk::Label::builder().label(title).xalign(0.0).max_width_chars(26 * 98304 / dpi).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(if dpi > 98304 { 3 } else { 2 }).ellipsize(gtk::pango::EllipsizeMode::End).valign(gtk::Align::Center).css_classes(["back-title"]).build();
     title_l.set_visible(!title.is_empty());
-    header.pack_start(&title_l);
+    let holder = title_slot::Slot::default();
+    title_l.set_parent(&holder);
+    header.pack_start(&holder);
     (header, title_l)
 }
 
@@ -89,7 +146,7 @@ impl Group {
         title_l.set_visible(title.is_some());
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
         list.add_css_class("group-body");
-        let footer = gtk::Label::builder().wrap(true).xalign(0.0).css_classes(["group-footer"]).visible(false).build();
+        let footer = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["group-footer"]).visible(false).build();
         root.append(&title_l);
         root.append(&list);
         root.append(&footer);
@@ -267,7 +324,7 @@ pub fn choose<T: Clone + PartialEq + 'static>(win: &Window, title: &str, body: O
     body_box.set_margin_end(12);
     body_box.set_margin_bottom(18);
     if let Some(b) = body {
-        body_box.append(&gtk::Label::builder().label(b).wrap(true).xalign(0.0).css_classes(["dim-label"]).build());
+        body_box.append(&gtk::Label::builder().label(b).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["dim-label"]).build());
     }
     body_box.append(&list);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&body_box).build();
@@ -432,10 +489,48 @@ pub fn text(s: &str, css: &[&str]) -> gtk::Label {
     l
 }
 
+/// Long words on a button go on a second line when it would be wider than the screen (large text).
+pub fn wraps(content: adw::ButtonContent) -> adw::ButtonContent {
+    fn go(w: &gtk::Widget) {
+        if let Some(l) = w.downcast_ref::<gtk::Label>() {
+            l.set_wrap(true);
+            l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+            // (Otherwise a tall button asks for two lines although one would fit.)
+            l.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+            l.set_justify(gtk::Justification::Center);
+        }
+        let mut c = w.first_child();
+        while let Some(x) = c {
+            go(&x);
+            c = x.next_sibling();
+        }
+    }
+    go(content.upcast_ref());
+    content
+}
+
+/// The two parts of `row` go under each other when they are wider than the screen (large text, long words).
+/// [outer]: the margins around the row, left and right together.
+pub fn fit_row(row: &gtk::Box, outer: i32) {
+    row.connect_map(move |r| {
+        r.add_tick_callback(move |r, _| {
+            let Some(root) = r.root().filter(|w| w.width() > 0) else { return gtk::glib::ControlFlow::Continue };
+            // (The window may have grown past the screen with this very row.)
+            let screen = root.surface().and_then(|s| s.display().monitor_at_surface(&s)).map_or(0, |m| m.geometry().width());
+            let width = if screen > 0 { root.width().min(screen) } else { root.width() };
+            r.set_orientation(gtk::Orientation::Horizontal);
+            if r.measure(gtk::Orientation::Horizontal, -1).0 > width - outer {
+                r.set_orientation(gtk::Orientation::Vertical);
+            }
+            gtk::glib::ControlFlow::Break
+        });
+    });
+}
+
 /// The main call to action: accent fill, 52px tall.
 pub fn cta(label: &str, icon: Option<&str>, on: impl Fn(&gtk::Button) + 'static) -> gtk::Button {
     let b = gtk::Button::builder().css_classes(["cta"]).build();
-    let content = adw::ButtonContent::builder().label(label).build();
+    let content = wraps(adw::ButtonContent::builder().label(label).build());
     match icon {
         Some(i) => content.set_icon_name(i),
         // Without an icon AdwButtonContent still keeps room for one, and the label sat off-centre.

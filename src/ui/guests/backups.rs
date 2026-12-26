@@ -95,6 +95,7 @@ impl Screen {
                     me.error.replace(Some(e));
                 }
             }
+            parts::menu_closed(&me.list).await;
             me.draw();
         });
     }
@@ -252,7 +253,7 @@ impl Screen {
         let storage_box = gtk::Box::new(gtk::Orientation::Vertical, 0);
         b.append(&storage_box);
         common::wlabel(&b, t("Mode"));
-        let mode_hint = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["caption", "muted"]).margin_start(22).margin_end(16).margin_top(2).margin_bottom(4).build();
+        let mode_hint = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption", "muted"]).margin_start(22).margin_end(16).margin_top(2).margin_bottom(4).build();
         let set_mode_hint = {
             let mode_hint = mode_hint.clone();
             move |m: Mode| {
@@ -376,7 +377,7 @@ impl Screen {
         let is_lxc = g.kind == GuestType::Lxc;
         let d = adw::AlertDialog::new(Some(t("Restore this backup?")), Some(&f("Guest {a0} is replaced by the backup from {a1} on {a2}.", &[("a0", &g.vmid), ("a1", &crate::fmt::date_time(backup.time)), ("a2", &backup.storage)])));
         let b = gtk::Box::new(gtk::Orientation::Vertical, 4);
-        let warn = gtk::Label::builder().label(t("Everything on this guest now, its disks and its settings, is overwritten and lost. Its snapshots are removed. This can't be undone.")).wrap(true).xalign(0.0).css_classes(["banner", "error", "heading"]).build();
+        let warn = gtk::Label::builder().label(t("Everything on this guest now, its disks and its settings, is overwritten and lost. Its snapshots are removed. This can't be undone.")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["banner", "error", "heading"]).build();
         warn.set_margin_start(0);
         warn.set_margin_end(0);
         b.append(&warn);

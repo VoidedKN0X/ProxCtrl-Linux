@@ -108,7 +108,7 @@ fn content(win: &Window) -> gtk::Box {
             }
             let w = w.clone();
             rt::spawn_local(async move {
-                if !lock_ui::fingerprint_available().await {
+                if !crate::data::fprint::available().await {
                     w.toast(t("Set up a fingerprint on this phone first"));
                     return sync_fp_row();
                 }
@@ -118,7 +118,7 @@ fn content(win: &Window) -> gtk::Box {
                     let (w, at) = (w2.clone(), lock::locks());
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let ok = lock_ui::verify_fingerprint_since(at).await && lock::enable_biometric(&lock_ui::fingers().await.unwrap_or_default());
+                        let ok = lock_ui::turn_on_finger(&w, at).await;
                         if !ok && lock::locks() == at {
                             w.toast(t("Couldn't set up fingerprint unlock"));
                         }
@@ -133,7 +133,7 @@ fn content(win: &Window) -> gtk::Box {
         // Without a reader or an enrolled finger, say so.
         let b2 = bio.clone();
         rt::spawn_local(async move {
-            if !lock_ui::fingerprint_available().await && !lock::biometric_enabled() {
+            if !crate::data::fprint::available().await && !lock::biometric_enabled() {
                 b2.set_subtitle(t("Set up a fingerprint on this phone first"));
             }
         });
@@ -484,9 +484,11 @@ fn servers_content(win: &Window) -> gtk::Box {
         let rm = widgets::button_row(t("Remove server"), None, Some("user-trash-symbolic"), move || {
             let (id, w2) = (id.clone(), w.clone());
             widgets::confirm(&w, &f("Remove {a0}?", &[("a0", &name)]), Some(t("ProxCtrl forgets this server and deletes its saved token or password from the phone. Nothing changes on the server itself.")), t("Remove"), true, move || {
+                // (Read before: the removal takes the notes along.)
+                let notes = crate::notify::last_check(&id);
                 match servers::remove(&id) {
                     Ok(()) => {
-                        crate::notify::forget_server(&id);
+                        crate::notify::withdraw_all(&id, &notes);
                         session::changed();
                     }
                     Err(e) => w2.toast(&crate::ui::util::humanize(&e)),

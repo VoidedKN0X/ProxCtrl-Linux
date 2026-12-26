@@ -130,7 +130,7 @@ fn show_summary(st: &Rc<State>, win: &Window) {
     b.append(&top);
     if running == Some(false) && !ok && !warnings {
         if let Some(e) = exit.as_ref().filter(|e| !e.trim().is_empty()) {
-            b.append(&gtk::Label::builder().label(e).xalign(0.0).wrap(true).selectable(true).build());
+            b.append(&gtk::Label::builder().label(e).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).selectable(true).build());
         }
     }
     let grid = gtk::Grid::builder().row_spacing(2).column_spacing(8).margin_top(6).build();

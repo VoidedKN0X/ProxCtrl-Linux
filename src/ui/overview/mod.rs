@@ -216,8 +216,8 @@ fn render_guests(v: &Rc<View>, st: &crate::api::overview::OverviewState, loading
         return;
     }
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    head.append(&gtk::Label::builder().label(t("Guests")).xalign(0.0).hexpand(true).css_classes(["title-4"]).build());
-    head.append(&gtk::Label::builder().label(f("{a0} / {a1} running", &[("a0", &running), ("a1", &all.len())]).to_uppercase()).css_classes(["status-text", "muted"]).build());
+    head.append(&gtk::Label::builder().label(t("Guests")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).css_classes(["title-4"]).build());
+    head.append(&gtk::Label::builder().label(f("{a0} / {a1} running", &[("a0", &running), ("a1", &all.len())]).to_uppercase()).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).justify(gtk::Justification::Right).css_classes(["status-text", "muted"]).build());
     head.append(&gtk::Image::from_icon_name("go-next-symbolic"));
     let btn = gtk::Button::builder().child(&head).css_classes(["flat", "ov-guests-button"]).tooltip_text(f("{a0} of {a1} guests running", &[("a0", &running), ("a1", &all.len())])).build();
     let w = v.win.clone();
@@ -319,7 +319,7 @@ fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, she
     }
     texts.append(&label);
     texts.append(&gtk::Label::builder().label(&node.node).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ov-display"]).build());
-    let version = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["data", "muted"]).build();
+    let version = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["data", "muted"]).build();
     texts.append(&version);
     head.append(&texts);
     if shell {
@@ -558,7 +558,7 @@ fn stat_card(label: &str) -> StatCard {
     c.add_css_class("ctrl-card");
     c.set_hexpand(true);
     c.append(&widgets::label(label));
-    let value = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["ov-readout"]).build();
+    let value = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["ov-readout"]).build();
     c.append(&value);
     let bar = parts::usage_bar(None, 101);
     bar.add_css_class("plain");
@@ -591,7 +591,7 @@ fn meter(label: &str) -> Meter {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 6);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    let value = gtk::Label::builder().wrap(true).xalign(1.0).justify(gtk::Justification::Right).css_classes(["data", "muted"]).build();
+    let value = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).justify(gtk::Justification::Right).css_classes(["data", "muted"]).build();
     row.append(&value);
     let percent = gtk::Label::builder().css_classes(["data", "strong"]).build();
     row.append(&percent);
@@ -638,11 +638,12 @@ fn node_details(win: &Window, b: &gtk::Box, node: &NodeEntry, st: &NodeStatus) -
     let (memory, disk) = (stat_card(t("Memory")), stat_card(t("Root disk")));
     cards.append(&memory.root);
     cards.append(&disk.root);
+    widgets::fit_row(&cards, 40);
     b.append(&cards);
     let det = gtk::Box::new(gtk::Orientation::Vertical, 10);
     det.add_css_class("ctrl-card");
     det.append(&widgets::label(t("Details")));
-    let lines = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["data", "muted"]).build();
+    let lines = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["data", "muted"]).build();
     det.append(&lines);
     let swap = (st.swap_total > 0).then(|| meter(t("Swap")));
     if let Some(m) = &swap {

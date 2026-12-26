@@ -44,7 +44,7 @@ fn digits(e: &adw::EntryRow, max: usize) {
 }
 
 fn caption(s: &str) -> gtk::Label {
-    gtk::Label::builder().label(s).wrap(true).xalign(0.0).css_classes(["caption", "muted"]).build()
+    gtk::Label::builder().label(s).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption", "muted"]).build()
 }
 
 fn heading(s: &str) -> gtk::Label {
@@ -266,7 +266,7 @@ pub fn clone(win: &Window, r: &GuestRef, source_name: &str, template: bool, on: 
     b.append(&l);
     let id_note = gtk::Label::builder().xalign(0.0).css_classes(["caption", "error-text"]).visible(false).build();
     b.append(&id_note);
-    let name_note = gtk::Label::builder().label(t("Letters, digits, dots and dashes; no dash or dot at the start or end")).wrap(true).xalign(0.0).css_classes(["caption", "error-text"]).visible(false).build();
+    let name_note = gtk::Label::builder().label(t("Letters, digits, dots and dashes; no dash or dot at the start or end")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption", "error-text"]).visible(false).build();
     b.append(&name_note);
     let l2 = list();
     // Only templates can be cloned linked; normal guests are always copied in full.
@@ -417,7 +417,7 @@ pub fn move_disk(win: &Window, r: &GuestRef, disk: &Disk, has_snapshots: bool, o
                 crate::ui::release::removed(&c);
             }
             if list.is_empty() {
-                targets.append(&gtk::Label::builder().label(t("No other active storage on this node can hold this disk.")).wrap(true).xalign(0.0).css_classes(["caption", "error-text"]).build());
+                targets.append(&gtk::Label::builder().label(t("No other active storage on this node can hold this disk.")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption", "error-text"]).build());
                 return;
             }
             let fb = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).column_spacing(6).row_spacing(6).max_children_per_line(4).build();

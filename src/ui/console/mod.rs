@@ -172,7 +172,7 @@ pub fn open(win: &Window, target: Target, title: &str) {
         note.append(
             &gtk::Label::builder()
                 .label(t("You're signed in with an API token, so the node asks for a Linux login. Only root@pam with a password gets a shell straight away."))
-                .wrap(true)
+                .wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar)
                 .xalign(0.0)
                 .hexpand(true)
                 .css_classes(["caption"])
@@ -197,8 +197,8 @@ pub fn open(win: &Window, target: Target, title: &str) {
     stack.add_named(&spinner, Some("connecting"));
     stack.add_named(&view_widget, Some("view"));
     let card = gtk::Box::builder().orientation(gtk::Orientation::Vertical).spacing(12).halign(gtk::Align::Center).valign(gtk::Align::Center).css_classes(["console-card"]).build();
-    let message = gtk::Label::builder().wrap(true).justify(gtk::Justification::Center).max_width_chars(36).build();
-    let reconnect = gtk::Button::builder().label(t("Reconnect")).css_classes(["pill"]).halign(gtk::Align::Center).build();
+    let message = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).max_width_chars(36).build();
+    let reconnect = gtk::Button::builder().child(&gtk::Label::builder().label(t("Reconnect")).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build()).css_classes(["pill"]).halign(gtk::Align::Center).build();
     card.append(&message);
     card.append(&reconnect);
     stack.add_named(&card, Some("message"));
@@ -366,7 +366,7 @@ fn make_terminal() -> vte4::Terminal {
 
 #[cfg(not(feature = "vte"))]
 fn make_terminal() -> gtk::Label {
-    gtk::Label::builder().label("This build has no terminal (built without VTE).").wrap(true).build()
+    gtk::Label::builder().label("This build has no terminal (built without VTE).").wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).build()
 }
 
 /// Ctrl and Alt from the extra-keys bar applied to a typed character (terminal.js applyMods).
@@ -970,7 +970,7 @@ impl Console {
         self.text_panel.append(&gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).hscrollbar_policy(gtk::PolicyType::External).child(&row).build());
         let hint = gtk::Label::builder()
             .label(t("Long-press to select a part. This is a snapshot of the terminal; close it to carry on typing."))
-            .wrap(true)
+            .wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar)
             .xalign(0.0)
             .margin_start(12)
             .margin_end(12)

@@ -79,6 +79,12 @@ pub fn find(kind: &'static str, create: bool) -> Result<Option<[u8; 32]>, ()> {
     Ok(key)
 }
 
+/// For tests: the key `kind` without a keyring.
+#[cfg(test)]
+pub fn remember(kind: &'static str, key: [u8; 32]) {
+    CACHE.lock().unwrap().get_or_insert_with(HashMap::new).insert(kind, key);
+}
+
 /// Deletes the key `kind` (turning the app lock off, fingerprint unlock off).
 pub fn delete(kind: &'static str) {
     if let Ok(mut c) = CACHE.lock() {
