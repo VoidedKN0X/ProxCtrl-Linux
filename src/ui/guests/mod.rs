@@ -632,19 +632,26 @@ impl Tab {
                     let mut out = vec![];
                     for g in targets {
                         let r = gapi::power(&pve, &gapi::GuestRef::of(&g), action).await;
-                        out.push((g, r.is_ok()));
+                        out.push((g, r.map(|_| ())));
                     }
                     out
                 })
                 .await;
-                let ok = results.iter().filter(|r| r.1).count();
-                let failed: Vec<String> = results.iter().filter(|r| !r.1).map(|(g, _)| format!("{} {}", g.vmid, g.name)).collect();
+                let ok = results.iter().filter(|r| r.1.is_ok()).count();
+                let names = |no_answer: bool| results.iter().filter(|r| r.1.as_ref().is_err_and(|e| matches!(e, crate::api::PveError::NoAnswer) == no_answer)).map(|(g, _)| format!("{} {}", g.vmid, g.name)).collect::<Vec<_>>().join(", ");
+                let (failed, unknown) = (names(false), names(true));
                 state::refresh().await;
-                win.toast(&if failed.is_empty() {
-                    f("{a0}: {a1} of {a2} done", &[("a0", &label), ("a1", &ok), ("a2", &total)])
-                } else {
-                    f("{a0} failed for {a1}", &[("a0", &label), ("a1", &failed.join(", "))])
-                });
+                let mut said = vec![];
+                if ok == total {
+                    said.push(f("{a0}: {a1} of {a2} done", &[("a0", &label), ("a1", &ok), ("a2", &total)]));
+                }
+                if !failed.is_empty() {
+                    said.push(f("{a0} failed for {a1}", &[("a0", &label), ("a1", &failed)]));
+                }
+                if !unknown.is_empty() {
+                    said.push(f("No answer for {a0}, so it isn't known whether it was done. Look at the task list first.", &[("a0", &unknown)]));
+                }
+                win.toast(&said.join("\n"));
             });
         });
         d.present(Some(self.win.widget()));

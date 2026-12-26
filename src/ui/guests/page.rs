@@ -772,7 +772,8 @@ impl Page {
                     Ok(_) => f("{a0}: {a1} started", &[("a0", &name), ("a1", &label)]),
                     Err(e) => {
                         let s = session::active();
-                        format!("{}: {}", f("{a0} failed", &[("a0", &label)]), crate::ui::util::error_message(&e, &s.as_ref().map(|s| s.host()).unwrap_or_default(), s.map(|s| s.auth)))
+                        let why = crate::ui::util::error_message(&e, &s.as_ref().map(|s| s.host()).unwrap_or_default(), s.map(|s| s.auth));
+                        if matches!(e, crate::api::PveError::NoAnswer) { why } else { format!("{}: {why}", f("{a0} failed", &[("a0", &label)])) }
                     }
                 });
                 // Pick up the new state quickly instead of waiting for the next poll.

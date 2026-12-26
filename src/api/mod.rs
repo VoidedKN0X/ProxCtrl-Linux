@@ -53,6 +53,8 @@ const RENEW_AFTER_MS: i64 = 60 * 60 * 1000;
 pub enum PveError {
     /// No route, DNS failure, refused or timed out.
     Unreachable(String),
+    /// A change went out and no answer came back: it may have been carried out.
+    NoAnswer,
     /// The certificate isn't trusted and hasn't been pinned.
     UntrustedCertificate,
     /// The server now presents a different certificate from the pinned one.
@@ -83,6 +85,7 @@ impl std::fmt::Display for PveError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             PveError::Unreachable(d) => write!(f, "unreachable: {d}"),
+            PveError::NoAnswer => f.write_str("no answer to a change"),
             PveError::UntrustedCertificate => f.write_str("untrusted certificate"),
             PveError::PinMismatch => f.write_str("certificate changed"),
             PveError::CleartextBlocked(h) => write!(f, "plain HTTP to {h} blocked"),
@@ -107,6 +110,14 @@ impl PveError {
             return t;
         }
         PveError::Unreachable(if e.is_timeout() { "timeout".into() } else if e.is_connect() { "connect".into() } else { "io".into() })
+    }
+
+    /// The same for a change. Only a connection that couldn't be made says that it wasn't carried out.
+    fn of_change(e: &reqwest::Error) -> PveError {
+        match PveError::from_reqwest(e) {
+            PveError::Unreachable(_) if !e.is_connect() && !e.is_builder() => PveError::NoAnswer,
+            e => e,
+        }
     }
 }
 
@@ -219,7 +230,8 @@ impl Pve {
         let mut g = self.0.secrets.lock().expect("secrets");
         if g.is_none() {
             let s = servers::secrets(&self.0.server.id);
-            if self.unread(&s) {
+            if self.empty(&s) {
+                // (Never kept: the keyring may answer, or the app be unlocked, a moment later.)
                 return s;
             }
             *g = Some(s);
@@ -227,9 +239,14 @@ impl Pve {
         g.clone().unwrap_or_default()
     }
 
+    /// Nothing of the saved login could be read: no answer from the keyring, or the app is locked.
+    fn empty(&self, s: &Secrets) -> bool {
+        s.token_secret.is_empty() && s.password.is_empty() && s.ticket.is_empty() && !self.0.server.id.is_empty()
+    }
+
     /// `s` is empty only because the keyring didn't answer.
     fn unread(&self, s: &Secrets) -> bool {
-        s.token_secret.is_empty() && s.password.is_empty() && s.ticket.is_empty() && !self.0.server.id.is_empty() && servers::unread(&self.0.server.id)
+        self.empty(s) && servers::unread(&self.0.server.id)
     }
 
     fn set_secrets(&self, s: Secrets) {
@@ -365,8 +382,10 @@ impl Pve {
             req = req.header("Content-Type", "application/x-www-form-urlencoded").body(body);
         }
         req = self.authorize(req, write)?;
-        let r = req.send().await.map_err(|e| PveError::from_reqwest(&e))?;
-        parse(r).await
+        if !write {
+            return parse(req.send().await.map_err(|e| PveError::from_reqwest(&e))?).await;
+        }
+        parse_change(req.send().await.map_err(|e| PveError::of_change(&e))?).await
     }
 
     /// POSTs a multipart form (ISO uploads). Same checks as every other change. Dropping the future
@@ -379,8 +398,7 @@ impl Pve {
         let u = self.url(path, &[]);
         self.check_scheme(&u)?;
         let req = self.authorize(self.0.upload.post(u).multipart(form), true)?;
-        let r = req.send().await.map_err(|e| PveError::from_reqwest(&e))?;
-        parse(r).await
+        parse_change(req.send().await.map_err(|e| PveError::of_change(&e))?).await
     }
 
     // ---------------------------------------------------------------- tickets
@@ -441,6 +459,11 @@ impl Pve {
     }
 }
 
+/// [parse] for a change: an answer that breaks off says nothing about it.
+async fn parse_change(r: reqwest::Response) -> Result<Value, PveError> {
+    parse(r).await.map_err(|e| if matches!(e, PveError::Unreachable(_)) { PveError::NoAnswer } else { e })
+}
+
 /// Reads a Proxmox response: the `data` member on success, a PveError otherwise. Proxmox puts its error
 /// text in the HTTP status line ("Permission check failed (…)") and sometimes in "message"; parameter
 /// errors come as {"errors": {"field": "message"}}.
@@ -483,3 +506,56 @@ pub fn seg(s: &str) -> String {
     percent_encoding::utf8_percent_encode(s, percent_encoding::NON_ALPHANUMERIC).to_string()
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{Read, Write};
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    /// A server on this computer that gives `answer` to every request and closes; and how many it got.
+    fn stand_in(answer: &'static str) -> (Pve, Arc<AtomicU32>) {
+        let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let (url, n) = (format!("http://{}", l.local_addr().unwrap()), Arc::new(AtomicU32::new(0)));
+        let n2 = n.clone();
+        std::thread::spawn(move || {
+            for c in l.incoming() {
+                let (Ok(mut c), mut got) = (c, Vec::<u8>::new()) else { continue };
+                let mut b = [0u8; 4096];
+                while !got.windows(4).any(|w| w == b"\r\n\r\n") {
+                    match c.read(&mut b) {
+                        Ok(k) if k > 0 => got.extend(&b[..k]),
+                        _ => break,
+                    }
+                }
+                n2.fetch_add(1, Ordering::SeqCst);
+                let _ = c.write_all(answer.as_bytes());
+            }
+        });
+        (draft(url), n)
+    }
+
+    fn draft(url: String) -> Pve {
+        let s = Server { url, token_id: "alex@pam!test".into(), ..Default::default() };
+        Pve::new(s, Some(Secrets { token_secret: "example".into(), ..Default::default() }))
+    }
+
+    #[tokio::test]
+    async fn a_change_without_an_answer_is_unknown_and_goes_out_once() {
+        let p = "/nodes/pve/qemu/100/status/stop";
+        // (Nothing at all, and an answer that breaks off.)
+        for answer in ["", "HTTP/1.1 200 OK\r\nContent-Length: 90\r\n\r\n{\"data\""] {
+            let (pve, n) = stand_in(answer);
+            assert!(matches!(pve.post(p, Form::new()).await, Err(PveError::NoAnswer)), "{answer}");
+            assert!(matches!(pve.delete(p, &[]).await, Err(PveError::NoAnswer)), "{answer}");
+            assert_eq!(n.load(Ordering::SeqCst), 2, "{answer}");
+            assert!(matches!(pve.get(p).await, Err(PveError::Unreachable(_))), "{answer}");
+        }
+        let (pve, n) = stand_in("HTTP/1.1 500 no\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+        assert!(matches!(pve.post(p, Form::new()).await, Err(PveError::Server(500, _))));
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        // Nobody there: it never went out.
+        let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
+        assert!(matches!(draft(format!("http://{closed}")).post(p, Form::new()).await, Err(PveError::Unreachable(_))));
+    }
+}

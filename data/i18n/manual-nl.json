@@ -1,4 +1,12 @@
 {
+"{a0} gave no answer, so it isn't known whether this was done. Look at the task list first.": "{a0} gaf geen antwoord, dus het is niet bekend of dit gebeurd is. Kijk eerst in de takenlijst.",
+"{a0} gave no answer, so it isn't known whether this was done. It isn't in the task list: look in the guest itself first.": "{a0} gaf geen antwoord, dus het is niet bekend of dit gebeurd is. Het staat niet in de takenlijst: kijk eerst in de gast zelf.",
+"The command was started": "Het commando is gestart",
+"{a0} Tap to check again.": "{a0} Tik om opnieuw te controleren.",
+"No answer": "Geen antwoord",
+"{a0}: no answer": "{a0}: geen antwoord",
+"No answer for {a0}, so it isn't known whether it was done. Look at the task list first.": "Geen antwoord voor {a0}, dus het is niet bekend of het gebeurd is. Kijk eerst in de takenlijst.",
+"Touch the fingerprint sensor": "Raak de vingerafdruksensor aan",
 " ID Attribute                    Value Worst Thres  Raw": " ID Attribute                    Value Worst Thres  Raw",
 "BIOS": "BIOS",
 "CPU": "CPU",

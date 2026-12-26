@@ -72,6 +72,7 @@ fn open_now(win: &Window, target: &str) {
         "overview" | "guests" | "storage" | "tasks" | "node" if parts.len() == 1 => win.select_tab(parts[0]),
         "app-lock" => lock::pin_request(win, lock::Request::Enable, || {}),
         "you" => you::open(win),
+        #[cfg(feature = "testhooks")]
         "toast" => win.toast("A message that is long enough to wrap over two lines"),
         "settings" => settings::open(win),
         "servers" => settings::open_servers(win),
@@ -85,8 +86,10 @@ fn open_now(win: &Window, target: &str) {
         "templates" if parts.len() == 3 => storage::templates::open(win, parts[1], parts[2]),
         "templates" | "disks" | "zfs" | "iso-upload" => storage::open_on_first_node(win, parts[0]),
         "backup-jobs" => storage::jobs::open(win),
-        // Testing hooks: shell/<node>, console/lxc/<node>/<vmid>, console/qemu/<node>/<vmid>[/serial0].
+        // Testing hooks (they sign in to a terminal at once): shell/<node>, console/lxc/<node>/<vmid>, console/qemu/<node>/<vmid>[/serial0].
+        #[cfg(feature = "testhooks")]
         "shell" if parts.len() == 2 => console::open(win, console::Target::NodeShell { node: parts[1].into() }, parts[1]),
+        #[cfg(feature = "testhooks")]
         "console" if parts.len() >= 4 => {
             if let Ok(vmid) = parts[3].parse::<i64>() {
                 let node = parts[2].to_string();

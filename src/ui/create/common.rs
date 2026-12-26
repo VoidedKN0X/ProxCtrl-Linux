@@ -419,7 +419,7 @@ pub fn error_card(parent: &gtk::Box, e: &PveError) {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 4);
     b.add_css_class("banner");
     b.add_css_class("error");
-    b.append(&gtk::Label::builder().label(if create::is_forbidden(e) { t("Your sign-in isn't allowed to do this") } else { t("Couldn't create it") }).wrap(true).xalign(0.0).css_classes(["heading"]).build());
+    b.append(&gtk::Label::builder().label(if matches!(e, PveError::NoAnswer) { t("No answer") } else if create::is_forbidden(e) { t("Your sign-in isn't allowed to do this") } else { t("Couldn't create it") }).wrap(true).xalign(0.0).css_classes(["heading"]).build());
     let s = session::active();
     let msg = crate::ui::util::error_message(e, &s.as_ref().map(|s| s.host()).unwrap_or_default(), s.map(|s| s.auth));
     b.append(&gtk::Label::builder().label(&msg).wrap(true).xalign(0.0).selectable(true).css_classes(["caption"]).build());

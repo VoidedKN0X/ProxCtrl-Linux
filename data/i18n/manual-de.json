@@ -1,4 +1,12 @@
 {
+"{a0} gave no answer, so it isn't known whether this was done. Look at the task list first.": "{a0} hat nicht geantwortet, daher ist nicht bekannt, ob das ausgeführt wurde. Sieh zuerst in der Aufgabenliste nach.",
+"{a0} gave no answer, so it isn't known whether this was done. It isn't in the task list: look in the guest itself first.": "{a0} hat nicht geantwortet, daher ist nicht bekannt, ob das ausgeführt wurde. Es steht nicht in der Aufgabenliste: Sieh zuerst im Gast selbst nach.",
+"The command was started": "Der Befehl wurde gestartet",
+"{a0} Tap to check again.": "{a0} Zum erneuten Prüfen tippen.",
+"No answer": "Keine Antwort",
+"{a0}: no answer": "{a0}: keine Antwort",
+"No answer for {a0}, so it isn't known whether it was done. Look at the task list first.": "Keine Antwort für {a0}, daher ist nicht bekannt, ob es ausgeführt wurde. Sieh zuerst in der Aufgabenliste nach.",
+"Touch the fingerprint sensor": "Berühre den Fingerabdrucksensor",
 " ID Attribute                    Value Worst Thres  Raw": " ID Attribute                    Value Worst Thres  Raw",
 "BIOS": "BIOS",
 "CPU": "CPU",

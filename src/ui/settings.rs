@@ -20,6 +20,17 @@ pub fn open_notifications(win: &Window) {
     crate::ui::notifications::open(win);
 }
 
+thread_local! {
+    /// The fingerprint row that shows now: this page is built anew every time it shows.
+    static FP_ROW: std::cell::RefCell<gtk::glib::WeakRef<adw::SwitchRow>> = std::cell::RefCell::new(gtk::glib::WeakRef::new());
+}
+
+fn sync_fp_row() {
+    if let Some(r) = FP_ROW.with(|r| r.borrow().upgrade()) {
+        r.set_active(lock::biometric_enabled());
+    }
+}
+
 pub fn open(win: &Window) {
     let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let fill: Rc<dyn Fn()> = {
@@ -99,14 +110,25 @@ fn content(win: &Window) -> gtk::Box {
             rt::spawn_local(async move {
                 if !lock_ui::fingerprint_available().await {
                     w.toast(t("Set up a fingerprint on this phone first"));
-                } else if !(lock_ui::verify_fingerprint().await && lock::enable_biometric(&lock_ui::fingers().await.unwrap_or_default())) {
-                    w.toast(t("Couldn't set up fingerprint unlock"));
+                    return sync_fp_row();
                 }
-                if let Some(c) = Window::current() {
-                    let _ = c;
-                }
+                // (Left without the PIN: the row is right again when this page shows, below.)
+                let w2 = w.clone();
+                lock_ui::pin_request(&w, lock_ui::Request::Fingerprint, move || {
+                    let (w, at) = (w2.clone(), lock::locks());
+                    w.toast(t("Touch the fingerprint sensor"));
+                    rt::spawn_local(async move {
+                        let ok = lock_ui::verify_fingerprint_since(at).await && lock::enable_biometric(&lock_ui::fingers().await.unwrap_or_default());
+                        if !ok && lock::locks() == at {
+                            w.toast(t("Couldn't set up fingerprint unlock"));
+                        }
+                        sync_fp_row();
+                    });
+                });
             });
         });
+        FP_ROW.with(|r| r.replace(bio.downgrade()));
+        bio.connect_map(|r| r.set_active(lock::biometric_enabled()));
         g.add(&bio);
         // Without a reader or an enrolled finger, say so.
         let b2 = bio.clone();

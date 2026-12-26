@@ -254,6 +254,7 @@ pub fn is_iso_name(name: &str) -> bool {
 pub async fn upload_iso(pve: &Pve, node: &str, storage: &str, path: std::path::PathBuf, file_name: &str, sent: Arc<AtomicU64>) -> Result<Option<String>, PveError> {
     let file = tokio::fs::File::open(&path).await.map_err(|_| PveError::Unreachable("file".into()))?;
     let len = file.metadata().await.map(|m| m.len()).unwrap_or(0);
+    let read = sent.clone();
     let stream = futures_util::stream::unfold((file, sent), |(mut f, sent)| async move {
         use tokio::io::AsyncReadExt;
         let mut buf = vec![0u8; 256 * 1024];
@@ -269,7 +270,9 @@ pub async fn upload_iso(pve: &Pve, node: &str, storage: &str, path: std::path::P
     });
     let part = reqwest::multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream), len).file_name(file_name.trim().to_string()).mime_str("application/octet-stream").map_err(|_| PveError::Unreachable("mime".into()))?;
     let f = reqwest::multipart::Form::new().text("content", "iso").part("filename", part);
-    let v = pve.post_multipart(&format!("/nodes/{}/storage/{}/upload", seg(node), seg(storage)), f).await?;
+    let v = pve.post_multipart(&format!("/nodes/{}/storage/{}/upload", seg(node), seg(storage)), f).await;
+    // Broken off before the end of the file, Proxmox stores nothing: that one simply failed.
+    let v = v.map_err(|e| if matches!(e, PveError::NoAnswer) && read.load(Ordering::Relaxed) < len { PveError::Unreachable("io".into()) } else { e })?;
     Ok(tasks::is_upid(&v))
 }
 

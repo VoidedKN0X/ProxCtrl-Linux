@@ -1,4 +1,12 @@
 {
+"{a0} gave no answer, so it isn't known whether this was done. Look at the task list first.": "{a0} n'a pas répondu, on ne sait donc pas si cela a été fait. Regardez d'abord la liste des tâches.",
+"{a0} gave no answer, so it isn't known whether this was done. It isn't in the task list: look in the guest itself first.": "{a0} n'a pas répondu, on ne sait donc pas si cela a été fait. Ce n'est pas dans la liste des tâches : regardez d'abord dans l'invité lui-même.",
+"The command was started": "La commande a été lancée",
+"{a0} Tap to check again.": "{a0} Touchez pour vérifier à nouveau.",
+"No answer": "Pas de réponse",
+"{a0}: no answer": "{a0} : pas de réponse",
+"No answer for {a0}, so it isn't known whether it was done. Look at the task list first.": "Pas de réponse pour {a0}, on ne sait donc pas si cela a été fait. Regardez d'abord la liste des tâches.",
+"Touch the fingerprint sensor": "Touchez le capteur d'empreintes",
 " ID Attribute                    Value Worst Thres  Raw": " ID Attribute                    Value Worst Thres  Raw",
 "\"current\" and \"pending\" are reserved by Proxmox": "« current » et « pending » sont réservés par Proxmox",
 "1 to 4094, or empty for none": "1 à 4094, ou vide pour aucun",

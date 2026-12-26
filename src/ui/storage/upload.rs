@@ -28,13 +28,15 @@ enum State {
     /// The file is on the server; Proxmox's task is moving it into the storage.
     Finishing,
     Done,
-    Failed(String),
+    /// And whether that isn't known: all of the file went out.
+    Failed(String, bool),
 }
 
 enum Msg {
     Finishing,
     Done,
-    Failed(String),
+    /// And whether that isn't known: all of the file went out.
+    Failed(String, bool),
 }
 
 /// The file name, the progress and the result of one upload, with its button.
@@ -111,7 +113,7 @@ impl Uploader {
     fn refresh(&self) {
         let st = self.state.borrow().clone();
         if self.valid() { self.name.remove_css_class("error") } else { self.name.add_css_class("error") }
-        self.name.set_sensitive(matches!(st, State::Idle | State::Failed(_)));
+        self.name.set_sensitive(matches!(st, State::Idle | State::Failed(..)));
         crate::ui::storage::clear(&self.status);
         match &st {
             State::Sending => {
@@ -135,14 +137,14 @@ impl Uploader {
             State::Done => {
                 self.status.append(&widgets::text(&f("{a0} is now on {a1}.", &[("a0", &self.name.text().trim().to_string()), ("a1", &self.target.borrow().clone())]), &["accent-text"]));
             }
-            State::Failed(m) => self.status.append(&widgets::text(m, &["error-text"])),
+            State::Failed(m, _) => self.status.append(&widgets::text(m, &["error-text"])),
             State::Idle => {}
         }
         self.button.set_sensitive(st == State::Done || (!matches!(st, State::Sending | State::Finishing) && self.valid()));
         if let Some(c) = self.button.child().and_downcast::<adw::ButtonContent>() {
             c.set_label(match st {
                 State::Done => t("Done"),
-                State::Failed(_) => t("Retry"),
+                State::Failed(_, false) => t("Retry"),
                 _ => t("Upload"),
             });
         }
@@ -154,7 +156,7 @@ impl Uploader {
             return;
         }
         if std::fs::File::open(&self.path).is_err() {
-            self.state.replace(State::Failed(t("ProxCtrl isn't allowed to read this file anymore. Share or pick it again.").into()));
+            self.state.replace(State::Failed(t("ProxCtrl isn't allowed to read this file anymore. Share or pick it again.").into(), false));
             self.refresh();
             return;
         }
@@ -173,14 +175,14 @@ impl Uploader {
                     match upid {
                         Some(u) => match tasks::wait(&pve, &u).await {
                             Ok(st) if st.ok() => Msg::Done,
-                            Ok(st) => Msg::Failed(st.exit_status.unwrap_or_else(|| t("The upload failed.").into())),
-                            Err(e) => Msg::Failed(crate::ui::util::error_message(&e, &host, Some(auth))),
+                            Ok(st) => Msg::Failed(st.exit_status.unwrap_or_else(|| t("The upload failed.").into()), false),
+                            Err(e) => Msg::Failed(crate::ui::util::error_message(&e, &host, Some(auth)), true),
                         },
                         None => Msg::Done,
                     }
                 }
-                Err(PveError::Unreachable(d)) if d == "file" => Msg::Failed(t("ProxCtrl isn't allowed to read this file anymore. Share or pick it again.").into()),
-                Err(e) => Msg::Failed(crate::ui::util::error_message(&e, &host, Some(auth))),
+                Err(PveError::Unreachable(d)) if d == "file" => Msg::Failed(t("ProxCtrl isn't allowed to read this file anymore. Share or pick it again.").into(), false),
+                Err(e) => Msg::Failed(crate::ui::util::error_message(&e, &host, Some(auth)), matches!(e, PveError::NoAnswer)),
             };
             let _ = tx.send(msg).await;
         });
@@ -204,7 +206,7 @@ impl Uploader {
                 me.state.replace(match m {
                     Msg::Finishing => State::Finishing,
                     Msg::Done => State::Done,
-                    Msg::Failed(s) => State::Failed(s),
+                    Msg::Failed(s, unknown) => State::Failed(s, unknown),
                 });
                 me.refresh();
                 if finished {

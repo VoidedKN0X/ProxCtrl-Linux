@@ -31,6 +31,8 @@ struct Data {
     exec_pid: Option<i64>,
     exec_result: Option<ExecResult>,
     exec_error: Option<String>,
+    /// It went out and no answer came: never "couldn't run".
+    exec_unknown: bool,
 }
 
 struct Screen {
@@ -152,6 +154,12 @@ impl Screen {
         });
     }
 
+    /// After a freeze or thaw: the rows work again, also when it failed and [check_freeze] gets no answer.
+    fn freeze_done(self: &Rc<Self>) {
+        self.render();
+        self.check_freeze();
+    }
+
     fn render(self: &Rc<Self>) {
         let body = &self.body;
         while let Some(c) = body.first_child() {
@@ -201,14 +209,14 @@ impl Screen {
             let th = widgets::button_row(t("Thaw file systems"), None, Some("weather-clear-symbolic"), move || {
                 let Some(pve) = session::pve() else { return };
                 let (r, m2, p2) = (m.r.clone(), m.clone(), pve.clone());
-                m.tracker.run(
+                m.tracker.run_in_guest(
                     t("Thaw file systems"),
                     pve,
                     async move {
                         gapi::thaw(&p2, &r).await?;
                         Ok(None)
                     },
-                    move |_| m2.check_freeze(),
+                    move |_| m2.freeze_done(),
                 );
                 m.render();
             });
@@ -242,9 +250,14 @@ impl Screen {
         }
         let g = Group::new(Some(t("Result")));
         if let Some(e) = &d.exec_error {
-            let r = widgets::row(t("Couldn't run the command"), Some(e), None);
-            r.add_css_class("error-text");
-            g.add(&r);
+            if d.exec_pid.is_some() && !d.exec_busy {
+                let m = self.clone();
+                g.add(&widgets::button_row(t("The command was started"), Some(&f("{a0} Tap to check again.", &[("a0", e)])), None, move || m.check_again()));
+            } else {
+                let r = widgets::row(if d.exec_unknown { t("No answer") } else { t("Couldn't run the command") }, Some(e), None);
+                r.add_css_class("error-text");
+                g.add(&r);
+            }
         } else {
             match &d.exec_result {
                 None => g.add(&widgets::row(t("Starting…"), None, None)),
@@ -290,14 +303,14 @@ impl Screen {
             let Some(pve) = session::pve() else { return };
             let (r, m2) = (m.r.clone(), m.clone());
             let p2 = pve.clone();
-            m.tracker.run(
+            m.tracker.run_in_guest(
                 t("Freeze file systems"),
                 pve,
                 async move {
                     gapi::freeze(&p2, &r).await?;
                     Ok(None)
                 },
-                move |_| m2.check_freeze(),
+                move |_| m2.freeze_done(),
             );
             m.render();
         });
@@ -309,7 +322,7 @@ impl Screen {
             let Some(pve) = session::pve() else { return };
             let (r, m2) = (m.r.clone(), m.clone());
             let p2 = pve.clone();
-            m.tracker.run(
+            m.tracker.run_in_guest(
                 t("Shut down through the agent"),
                 pve,
                 async move {
@@ -342,13 +355,14 @@ impl Screen {
             let mut d = self.data.borrow_mut();
             d.exec_busy = true;
             d.exec_error = None;
+            d.exec_unknown = false;
             d.exec_result = None;
             d.exec_pid = None;
         }
         self.render_result();
         let (m, r) = (self.clone(), self.r.clone());
         rt::spawn_local(async move {
-            let p2 = pve.clone();
+            let (p2, pve_host) = (pve.clone(), pve.server().host());
             let r2 = r.clone();
             let pid = rt::run(async move { gapi::exec(&p2, &r2, &argv).await }).await;
             match pid {
@@ -357,7 +371,12 @@ impl Screen {
                     m.follow(pid).await;
                 }
                 Ok(None) => m.data.borrow_mut().exec_error = Some(m.err_text(&PveError::NotProxmox(None))),
-                Err(e) => m.data.borrow_mut().exec_error = Some(m.err_text(&e)),
+                Err(e) => {
+                    let unknown = matches!(e, PveError::NoAnswer);
+                    let mut d = m.data.borrow_mut();
+                    d.exec_unknown = unknown;
+                    d.exec_error = Some(if unknown { crate::ui::util::no_answer_of_guest(&pve_host) } else { m.err_text(&e) });
+                }
             }
             m.data.borrow_mut().exec_busy = false;
             m.render_result();

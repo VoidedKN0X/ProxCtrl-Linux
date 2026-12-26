@@ -11,6 +11,7 @@ use crate::i18n::{f, t};
 pub fn error_message(e: &PveError, host: &str, auth: Option<AuthMethod>) -> String {
     let base = match e {
         PveError::Unreachable(_) => f("Can't reach {a0}. Check the address and that your phone is on a network that can reach it.", &[("a0", &host)]),
+        PveError::NoAnswer => f("{a0} gave no answer, so it isn't known whether this was done. Look at the task list first.", &[("a0", &host)]),
         PveError::UntrustedCertificate => f("The certificate of {a0} isn't trusted.", &[("a0", &host)]),
         PveError::PinMismatch => f("{a0} presents a different certificate from the one you trusted. ProxCtrl stopped connecting to protect your sign-in.", &[("a0", &host)]),
         PveError::Unauthorized(_) => {
@@ -39,6 +40,11 @@ pub fn error_message(e: &PveError, host: &str, auth: Option<AuthMethod>) -> Stri
         Some(d) => format!("{base}\n\n{d}"),
         None => base,
     }
+}
+
+/// [PveError::NoAnswer] for what goes through the guest agent: Proxmox makes no task for it.
+pub fn no_answer_of_guest(host: &str) -> String {
+    f("{a0} gave no answer, so it isn't known whether this was done. It isn't in the task list: look in the guest itself first.", &[("a0", &host)])
 }
 
 /// The failure `err` in plain words, for the active server. Never shows a raw network error.

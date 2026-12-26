@@ -212,7 +212,8 @@ pub fn too_easy(pin: &str) -> bool {
 /// Turns the lock on with `pin`, making a new vault key. The vault is open afterwards. Slow (PBKDF2).
 pub fn set_up(pin: &str) -> bool {
     guard::ask_again();
-    if !valid_pin(pin) {
+    // Never over a lock that's on: that would replace its PIN without asking for it.
+    if !valid_pin(pin) || enabled() {
         return false;
     }
     close();
@@ -346,8 +347,16 @@ pub fn unlock_with_biometric() -> bool {
     true
 }
 
+/// How often the app was locked: a request from before that has ended.
+static LOCKS: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+pub fn locks() -> u32 {
+    LOCKS.load(std::sync::atomic::Ordering::SeqCst)
+}
+
 /// Wipes the vault key from memory: the app is locked.
 pub fn close() {
+    LOCKS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
     clear_confirmed();
     if let Ok(mut v) = VAULT_KEY.lock() {
         if let Some(k) = v.as_mut() {

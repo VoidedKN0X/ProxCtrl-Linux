@@ -38,7 +38,12 @@ fn table() -> &'static HashMap<&'static str, &'static str> {
 /// The text in the phone's language. "context|Text" tells apart two meanings of the same English
 /// word (a state "Stop" and the action "Stop"); without a translation it shows as "Text".
 pub fn t(s: &'static str) -> &'static str {
-    table().get(s).copied().unwrap_or_else(|| s.split_once('|').map(|(_, rest)| rest).unwrap_or(s))
+    table().get(s).copied().unwrap_or_else(|| english(s))
+}
+
+/// (A context is one lower-case word: the | in `df -h | tail` is part of the text.)
+fn english(s: &str) -> &str {
+    s.split_once('|').filter(|(context, _)| context.bytes().all(|b| b.is_ascii_lowercase())).map_or(s, |(_, text)| text)
 }
 
 /// A translated sentence with values: `{name}` placeholders, filled by name.
@@ -59,4 +64,14 @@ pub fn p(one: &'static str, other: &'static str, n: i64, args: &[(&str, &dyn std
         out = out.replace(&format!("{{{name}}}"), &value.to_string());
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_a_context_is_left_out() {
+        assert_eq!(super::english("state|Stop"), "Stop");
+        assert_eq!(super::english("like sh -c \"df -h | tail -n 3\"."), "like sh -c \"df -h | tail -n 3\".");
+        assert_eq!(super::english("Stop"), "Stop");
+    }
 }

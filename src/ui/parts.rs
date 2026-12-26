@@ -27,6 +27,8 @@ struct Tracked {
     warnings: bool,
     message: Option<String>,
     log: Vec<String>,
+    /// Not known whether it was done: no answer came.
+    unknown: bool,
 }
 
 /// Runs one write action at a time and follows the Proxmox task it starts until it finishes, so the
@@ -118,6 +120,8 @@ impl TaskTracker {
             f("{a0}: done", &[("a0", &tr.label)])
         } else if tr.ok {
             f("{a0}: done with warnings", &[("a0", &tr.label)])
+        } else if tr.unknown {
+            f("{a0}: no answer", &[("a0", &tr.label)])
         } else {
             f("{a0}: failed", &[("a0", &tr.label)])
         });
@@ -140,20 +144,37 @@ impl TaskTracker {
     where
         F: Future<Output = Result<Option<String>, PveError>> + Send + 'static,
     {
+        self.run_as(label, pve, action, false, done);
+    }
+
+    /// [run] for what goes through the guest agent: Proxmox makes no task for it, so after no answer the message
+    /// sends you to the guest and not to the task list.
+    pub fn run_in_guest<F>(&self, label: &str, pve: Pve, action: F, done: impl FnOnce(bool) + 'static)
+    where
+        F: Future<Output = Result<Option<String>, PveError>> + Send + 'static,
+    {
+        self.run_as(label, pve, action, true, done);
+    }
+
+    fn run_as<F>(&self, label: &str, pve: Pve, action: F, in_guest: bool, done: impl FnOnce(bool) + 'static)
+    where
+        F: Future<Output = Result<Option<String>, PveError>> + Send + 'static,
+    {
         if self.busy() {
             return;
         }
         self.0.busy.set(true);
         let label = label.to_string();
-        self.show(&Tracked { label: label.clone(), running: true, ok: false, warnings: false, message: None, log: vec![] });
+        self.show(&Tracked { label: label.clone(), running: true, ok: false, warnings: false, message: None, log: vec![], unknown: false });
         let me = self.clone();
         let host = pve.server().host();
         let auth = pve.server().auth;
         rt::spawn_local(async move {
             let r = rt::run(async move {
-                let upid = action.await?;
-                let Some(upid) = upid.filter(|u| u.starts_with("UPID:")) else { return Ok::<_, PveError>((true, false, None, vec![])) };
-                let st = tasks::wait(&pve, &upid).await?;
+                let upid = action.await.map_err(|e| (matches!(e, PveError::NoAnswer), e))?;
+                let Some(upid) = upid.filter(|u| u.starts_with("UPID:")) else { return Ok::<_, (bool, PveError)>((true, false, None, vec![])) };
+                // (Proxmox took it: a connection that breaks after that says nothing about the task.)
+                let st = tasks::wait(&pve, &upid).await.map_err(|e| (true, e))?;
                 let log = if !st.ok() || st.warnings() { tasks::log_tail(&pve, &upid, 12).await } else { vec![] };
                 Ok((st.ok(), st.warnings(), st.exit_status, log))
             })
@@ -161,11 +182,12 @@ impl TaskTracker {
             me.0.busy.set(false);
             let ok = match r {
                 Ok((ok, warnings, message, log)) => {
-                    me.show(&Tracked { label, running: false, ok, warnings, message, log });
+                    me.show(&Tracked { label, running: false, ok, warnings, message, log, unknown: false });
                     ok
                 }
-                Err(e) => {
-                    me.show(&Tracked { label, running: false, ok: false, warnings: false, message: Some(crate::ui::util::error_message(&e, &host, Some(auth))), log: vec![] });
+                Err((unknown, e)) => {
+                    let message = if in_guest && matches!(e, PveError::NoAnswer) { crate::ui::util::no_answer_of_guest(&host) } else { crate::ui::util::error_message(&e, &host, Some(auth)) };
+                    me.show(&Tracked { label, running: false, ok: false, warnings: false, message: Some(message), log: vec![], unknown });
                     false
                 }
             };
