@@ -4,6 +4,11 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.22 (2026-12-27)
+
+The Node page no longer jumps up by itself. It did so every few seconds when you had scrolled down, because the page is made anew with the latest numbers.
+- **Better:** With a keyboard, the row you are on stays chosen while the numbers on the page change, as long as you keep moving.
+
 ## v1.0.21 (2026-12-27)
 
 Leaving Settings while ProxCtrl asked for your finger could still turn fingerprint unlock on. The question now ends when you leave the page. (Seen on a Fairphone 6 with a stand-in fingerprint reader; not tried with a real finger.)
