@@ -180,6 +180,12 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
     let tok_b = gtk::ToggleButton::with_label(t("API token"));
     let pw_b = gtk::ToggleButton::with_label(t("Password"));
     pw_b.set_group(Some(&tok_b));
+    // (Large text: a long word takes a second line instead of making the page wider than the screen.)
+    for l in [&tok_b, &pw_b].into_iter().filter_map(|b| b.child().and_downcast::<gtk::Label>()) {
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_justify(gtk::Justification::Center);
+    }
     seg.append(&tok_b);
     seg.append(&pw_b);
     form_box.append(&seg);

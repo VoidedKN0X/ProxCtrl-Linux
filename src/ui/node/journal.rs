@@ -50,6 +50,10 @@ pub fn open(win: &Window, node: &str) {
     bar.set_margin_top(8);
     bar.set_margin_bottom(6);
     let problems = gtk::ToggleButton::builder().label(t("Problems only")).build();
+    if let Some(l) = problems.child().and_downcast::<gtk::Label>() {
+        l.set_wrap(true);
+        l.set_justify(gtk::Justification::Center);
+    }
     let chips = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     chips.add_css_class("filter-chips");
     chips.append(&problems);
