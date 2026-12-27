@@ -328,6 +328,7 @@ impl Tab {
         self.fab.set_visible(server.as_ref().is_some_and(|s| !s.read_only) && !selecting);
 
         // Banner: connection problem, or the list is out of date.
+        crate::ui::widgets::let_go(&self.banner);
         while let Some(c) = self.banner.first_child() {
             self.banner.remove(&c);
             crate::ui::release::removed(&c);
@@ -353,6 +354,7 @@ impl Tab {
             return;
         }
         self.built.replace(Some(key));
+        crate::ui::widgets::let_go(&self.list);
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
             crate::ui::release::removed(&c);

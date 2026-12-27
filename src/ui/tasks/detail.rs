@@ -81,6 +81,7 @@ fn detail_line(grid: &gtk::Grid, row: i32, label: &str, value: &str) {
 
 fn show_summary(st: &Rc<State>, win: &Window) {
     let b = &st.summary;
+    crate::ui::widgets::let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
         crate::ui::release::removed(&c);

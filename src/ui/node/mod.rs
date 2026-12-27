@@ -161,6 +161,7 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
 }
 
 fn clear(b: &gtk::Box) {
+    crate::ui::widgets::let_go(b);
     while let Some(c) = b.first_child() {
         b.remove(&c);
         crate::ui::release::removed(&c);

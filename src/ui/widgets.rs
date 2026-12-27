@@ -111,6 +111,67 @@ pub fn scroll(body: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
     gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&clamp).build()
 }
 
+/// Before a part of a page is emptied and filled again: takes the focus out of it. Going with its button, the focus went to
+/// the first one of the page, and the page jumped up to that. With the keyboard in use the same row gets it back afterwards,
+/// when it is still in the same place and in sight: nothing scrolls for it, and Enter never lands on another one.
+pub fn let_go(part: &impl IsA<gtk::Widget>) {
+    let part = part.as_ref();
+    let Some((root, had)) = part.root().and_then(|r| r.focus().filter(|w| w.is_ancestor(part)).map(|w| (r, w))) else { return };
+    let back = root.downcast_ref::<gtk::Window>().is_some_and(|w| w.gets_focus_visible()) && in_sight(&had);
+    let (kind, name) = (had.type_(), focus_name(&had).filter(|_| back));
+    let mut path = vec![];
+    let mut w = had;
+    while &w != part {
+        path.push(std::iter::successors(w.prev_sibling(), |s| s.prev_sibling()).count());
+        let Some(up) = w.parent() else { break };
+        w = up;
+    }
+    root.set_focus(None::<&gtk::Widget>);
+    if name.is_none() {
+        return;
+    }
+    // A few frames later: the first one gives the new ones their places.
+    let frames = std::cell::Cell::new(0);
+    part.add_tick_callback(move |part, _| {
+        frames.set(frames.get() + 1);
+        if frames.get() < 3 {
+            return gtk::glib::ControlFlow::Continue;
+        }
+        let there = path.iter().rev().try_fold(part.clone(), |w, n| std::iter::successors(w.first_child(), |s| s.next_sibling()).nth(*n));
+        if let Some(w) = there.filter(|w| w.type_() == kind && focus_name(w) == name && in_sight(w)) {
+            if part.root().is_some_and(|r| r.focus().is_none()) {
+                w.grab_focus();
+            }
+        }
+        gtk::glib::ControlFlow::Break
+    });
+}
+
+/// What has the focus, by name: its row's title, and a button's own text. None without a row, and for a field.
+fn focus_name(w: &gtk::Widget) -> Option<(String, String)> {
+    if w.is::<gtk::Editable>() || w.is::<gtk::TextView>() || w.ancestor(gtk::Editable::static_type()).is_some() {
+        return None;
+    }
+    let row = if w.is::<gtk::ListBoxRow>() { w.clone() } else { w.ancestor(gtk::ListBoxRow::static_type())? };
+    let title = row.downcast_ref::<adw::PreferencesRow>().map(|r| r.title().to_string()).filter(|t| !t.is_empty()).or_else(|| first_text(&row))?;
+    let own = w.downcast_ref::<gtk::Button>().and_then(|b| b.label()).or_else(|| w.tooltip_text()).unwrap_or_default();
+    Some((title, own.to_string()))
+}
+
+/// The first text in it.
+fn first_text(w: &gtk::Widget) -> Option<String> {
+    if let Some(l) = w.downcast_ref::<gtk::Label>() {
+        return Some(l.text().to_string()).filter(|t| !t.is_empty());
+    }
+    std::iter::successors(w.first_child(), |c| c.next_sibling()).find_map(|c| first_text(&c))
+}
+
+/// Whole inside the part of the page that shows.
+fn in_sight(w: &gtk::Widget) -> bool {
+    let Some(page) = w.ancestor(gtk::ScrolledWindow::static_type()) else { return w.is_mapped() };
+    w.is_mapped() && w.compute_bounds(&page).is_some_and(|b| b.y() >= 0.0 && b.y() + b.height() <= page.height() as f32)
+}
+
 /// A vertical box for a screen body, with the usual bottom padding.
 pub fn column() -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -166,6 +227,7 @@ impl Group {
         self.list.append(w);
     }
     pub fn clear(&self) {
+        let_go(&self.list);
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
             crate::ui::release::removed(&c);

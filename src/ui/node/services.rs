@@ -77,6 +77,7 @@ impl Screen {
         if parts::menu_open(&self.body) {
             return;
         }
+        crate::ui::widgets::let_go(&self.body);
         while let Some(c) = self.body.first_child() {
             self.body.remove(&c);
             crate::ui::release::removed(&c);

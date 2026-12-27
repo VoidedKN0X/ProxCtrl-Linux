@@ -309,6 +309,7 @@ impl Page {
         self.title.set_label(&guest.as_ref().map(|g| format!("{}  {}", g.vmid, g.name)).unwrap_or_else(|| self.r.vmid.to_string()));
         self.build_menu(guest.as_ref(), read_only, busy);
         let body = &self.body;
+        crate::ui::widgets::let_go(body);
         while let Some(c) = body.first_child() {
             body.remove(&c);
             crate::ui::release::removed(&c);
@@ -646,6 +647,7 @@ impl Page {
 
     fn render_graphs(self: &Rc<Self>) {
         let g = &self.graphs;
+        crate::ui::widgets::let_go(g);
         while let Some(c) = g.first_child() {
             g.remove(&c);
             crate::ui::release::removed(&c);
