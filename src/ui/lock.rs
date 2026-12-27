@@ -787,10 +787,17 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
 
 // ---------------------------------------------------------------- the fingerprint
 
-/// Turns the fingerprint on after a touch, for a request made when the app had been locked `at` times. False: it isn't on.
-pub async fn turn_on_finger(win: &Window, at: u32) -> bool {
+/// True while the page that shows now stays in front: a question to the reader belongs to that page, and ends with it.
+pub fn page_stays(win: &Window) -> impl Fn() -> bool + Clone + 'static {
+    let nav = win.nav().clone();
+    let page = nav.visible_page();
+    move || nav.visible_page() == page
+}
+
+/// Turns the fingerprint on after a touch, for a request made when the app had been locked `at` times, on a page that `stays`. False: it isn't on.
+pub async fn turn_on_finger(win: &Window, at: u32, stays: impl Fn() -> bool) -> bool {
     let front = win.widget().clone();
-    if fprint::ask(None, || lock::locks() == at && front.is_active()).await != Answer::Match {
+    if fprint::ask(None, || lock::locks() == at && front.is_active() && stays()).await != Answer::Match {
         return false;
     }
     // (No answer about the fingers: nothing to compare with at the next lock.)

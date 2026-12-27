@@ -106,7 +106,7 @@ fn content(win: &Window) -> gtk::Box {
                 lock::disable_biometric();
                 return;
             }
-            let w = w.clone();
+            let (w, stays) = (w.clone(), lock_ui::page_stays(&w));
             rt::spawn_local(async move {
                 if !crate::data::fprint::available().await {
                     w.toast(t("Set up a fingerprint on this phone first"));
@@ -115,10 +115,10 @@ fn content(win: &Window) -> gtk::Box {
                 // (Left without the PIN: the row is right again when this page shows, below.)
                 let w2 = w.clone();
                 lock_ui::pin_request(&w, lock_ui::Request::Fingerprint, move || {
-                    let (w, at) = (w2.clone(), lock::locks());
+                    let (w, at, stays) = (w2.clone(), lock::locks(), stays.clone());
                     w.toast(t("Touch the fingerprint sensor"));
                     rt::spawn_local(async move {
-                        let ok = lock_ui::turn_on_finger(&w, at).await;
+                        let ok = lock_ui::turn_on_finger(&w, at, stays).await;
                         if !ok && lock::locks() == at {
                             w.toast(t("Couldn't set up fingerprint unlock"));
                         }
