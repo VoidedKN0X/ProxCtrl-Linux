@@ -491,7 +491,7 @@ pub fn migrate(win: &Window, label: &str, kind: GuestType, running: bool, target
     b.append(&heading(t("Target node")));
     let target: Rc<RefCell<Option<String>>> = Rc::new(RefCell::new(None));
     if targets.is_empty() {
-        b.append(&gtk::Label::builder().label(t("No other node is online.")).xalign(0.0).css_classes(["error-text"]).build());
+        b.append(&gtk::Label::builder().label(t("No other node is online.")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["error-text"]).build());
     }
     let d = form_dialog(&f("Move {a0} to another node?", &[("a0", &label)]), None, &b, t("Migrate"), false, targets.len() == 1);
     if targets.len() == 1 {
