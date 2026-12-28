@@ -198,6 +198,16 @@ impl TaskTracker {
 
 // ---------------------------------------------------------------- confirmations
 
+/// The label of a check button wraps: a long one would push the dialog over the edge with large text.
+/// (With `label` set, `child()` is empty: the label is the last child.)
+pub fn wrap_check(c: &gtk::CheckButton) {
+    if let Some(l) = c.last_child().and_downcast::<gtk::Label>() {
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        l.set_xalign(0.0);
+    }
+}
+
 /// Confirmation for the most dangerous actions (TypedConfirmDialog): the button only works once
 /// `expected` (a guest ID or node name) has been typed exactly. `extra` adds options (check boxes);
 /// `on` gets their states.
@@ -206,9 +216,7 @@ pub fn typed_confirm(win: &Window, title: &str, body: &str, expected: &str, conf
     let b = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let checks: Vec<gtk::CheckButton> = extra.iter().map(|(l, v)| gtk::CheckButton::builder().label(l).active(*v).build()).collect();
     for c in &checks {
-        if let Some(l) = c.child().and_downcast::<gtk::Label>() {
-            l.set_wrap(true);
-        }
+        wrap_check(c);
         b.append(c);
     }
     let entry = adw::EntryRow::builder().title(f("Type {a0} to confirm", &[("a0", &expected)])).build();
@@ -235,6 +243,7 @@ pub fn typed_confirm(win: &Window, title: &str, body: &str, expected: &str, conf
             on(checks.iter().map(|c| c.is_active()).collect());
         }
     });
+    d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
     d.present(Some(win.widget()));
     entry.grab_focus();
 }

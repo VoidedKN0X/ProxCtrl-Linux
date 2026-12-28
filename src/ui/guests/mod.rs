@@ -606,6 +606,7 @@ impl Tab {
         let d = adw::AlertDialog::new(Some(&title), Some(&body));
         let is_stop = action == PowerAction::Stop;
         let check = gtk::CheckButton::builder().label(t("I understand, stop them anyway")).build();
+        crate::ui::parts::wrap_check(&check);
         if is_stop && n > 0 {
             d.set_extra_child(Some(&check));
         }
@@ -616,6 +617,7 @@ impl Tab {
             let d2 = d.clone();
             check.connect_toggled(move |c| d2.set_response_enabled("ok", c.is_active()));
         }
+        d.connect_map(|d| crate::ui::widgets::whole_buttons(d.upcast_ref()));
         d.set_close_response("cancel");
         let me = self.clone();
         d.connect_response(None, move |_, r| {
