@@ -4,6 +4,10 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.24 (2026-12-28)
+
+The keys that protect your saved servers and the app PIN are now read back from the keyring before they are used, and are never written over one that is already there. "Forgot PIN?" checks that everything it should delete from the keyring is gone. A rare case in which the app wouldn't have opened is gone; it was found by reading the code and never seen in ProxCtrl. Tested on a PC with the phone's system and a stand-in server; on a Fairphone 6 the update from 1.0.23 with an app PIN was tried, with a change of the PIN and a restart after it. A real Proxmox server was not tried.
+
 ## v1.0.23 (2026-12-28)
 
 The question before a guest is deleted was wider than the screen, with its red button almost out of sight, also at normal text size: it fits now and shows its options in full. The question before several guests are stopped fits at large text too, and long button texts in questions take two lines there instead of being cut off. Tried on a PC with the phone's system and a stand-in server, in English, Dutch, German and French; on a Fairphone 6 with the same stand-in: deleting a guest, the stop question at large text in German, and the update from 1.0.22 with an app PIN. A real Proxmox server was not tried.
