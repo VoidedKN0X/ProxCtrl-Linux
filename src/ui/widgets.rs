@@ -408,6 +408,7 @@ pub fn whole_buttons(w: &gtk::Widget) {
             if l.width() == 0 {
                 return gtk::glib::ControlFlow::Continue;
             }
+            l.set_height_request(-1); // (what was asked for a longer text)
             l.set_height_request(l.measure(gtk::Orientation::Vertical, l.width()).1);
             gtk::glib::ControlFlow::Break
         });

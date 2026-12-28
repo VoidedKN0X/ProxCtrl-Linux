@@ -119,18 +119,9 @@ fn empty(dir: &Path, keep: &[&str]) -> bool {
 
 /// Deletes every keyring item of ours except the lock's. True when the keyring answered and none is left.
 async fn forget_items() -> bool {
-    let work = async {
-        let kr = oo7::Keyring::new().await.ok()?;
-        let _ = kr.unlock().await;
-        for i in kr.search_items(&std::collections::HashMap::from([("application", crate::app_id())])).await.ok()? {
-            let kind = i.attributes().await.ok()?.remove("kind").unwrap_or_default();
-            if !LOCK_ITEMS.contains(&kind.as_str()) {
-                i.delete().await.ok()?;
-            }
-        }
-        Some(())
-    };
-    tokio::time::timeout(std::time::Duration::from_secs(15), work).await.ok().flatten().is_some()
+    super::guard::ask_again();
+    let work = super::guard::keyring_erase(crate::app_id(), &LOCK_ITEMS);
+    tokio::time::timeout(std::time::Duration::from_secs(15), work).await.is_ok_and(|r| r.is_ok())
 }
 
 /// Everything ProxCtrl keeps on this phone, except the lock.
