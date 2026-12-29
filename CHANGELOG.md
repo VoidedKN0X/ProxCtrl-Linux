@@ -4,6 +4,10 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.26 (2026-12-29)
+
+With a finger, a page now also scrolls when you start on a guest's notes, and scrolling from a link in them no longer opens it. A drag to the right on a chart or on a VM's screen stays there instead of taking you back to the previous page; from the left edge you still go back, and the VM no longer gets a click from that. Tested with a real touch on a PC with the phone's system and a stand-in for the server. On a Fairphone 6 the notes, the charts, the update from 1.0.25 with PIN unlock, a new PIN and a restart were checked, with a mouse pointer instead of a finger. A real Proxmox server was not tried.
+
 ## v1.0.25 (2026-12-29)
 
 With large text or the phone on its side, a guest's menu could end below the screen; it scrolls now, so "Delete" can be reached. Long choices in a dialog wrap instead of being cut off. Notes and SSH keys scroll along while you type, notices scroll with the page, and the field you type in comes back into sight when you turn the phone or the window gets low. Tested on a PC with the phone's system and a stand-in for the server, at normal and double text size; a guest's menu, a long note, and the update from 1.0.24 with PIN unlock, a new PIN and a restart were also checked on a Fairphone 6.
