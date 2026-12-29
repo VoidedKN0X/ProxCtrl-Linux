@@ -398,9 +398,78 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
         }
     };
     fill();
-    let f2 = fill.clone();
-    session::watch_access(&holder, move || f2());
+    let (f2, h, w) = (fill.clone(), holder.downgrade(), win.clone());
+    session::watch_access(&holder, move || {
+        let Some(h) = h.upgrade() else { return };
+        let tall = h.height();
+        f2();
+        scrolled_past(&h, tall);
+        say_out_of_sight(&h, &w);
+    });
+    let w = win.clone();
+    holder.connect_map(move |h| say_out_of_sight(h, &w));
     holder
+}
+
+/// Fills `slot`, the first thing in a page's list: the connection banner, or what says that the list is old.
+pub fn fill_banner(slot: &gtk::Box, win: &Window, stale: Option<gtk::Box>) {
+    let tall = slot.height();
+    crate::ui::widgets::let_go(slot);
+    while let Some(c) = slot.first_child() {
+        slot.remove(&c);
+        crate::ui::release::removed(&c);
+    }
+    if session::access().error.is_some() {
+        slot.append(&connection_banner(win));
+    } else if let Some(s) = stale {
+        slot.append(&s);
+        if tall == 0 && slot.is_mapped() && slot.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>().is_some_and(|sc| sc.vadjustment().value() >= 1.0) {
+            win.toast(t("Couldn't load this"));
+        }
+    }
+    scrolled_past(slot, tall);
+}
+
+/// A banner came or went above what is being read: that stays where it is.
+fn scrolled_past(slot: &gtk::Box, before: i32) {
+    let Some(sc) = slot.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() else { return };
+    if (before > 0) == slot.first_child().is_some() || !slot.is_mapped() || sc.vadjustment().value() < 1.0 {
+        return;
+    }
+    let left = Cell::new(20);
+    sc.add_tick_callback(glib::clone!(#[weak] slot, #[upgrade_or] glib::ControlFlow::Break, move |sc, _| {
+        let grown = slot.height() - before;
+        left.set(left.get() - 1);
+        if slot.root().is_none() || left.get() == 0 {
+            return glib::ControlFlow::Break;
+        }
+        if grown == 0 {
+            return glib::ControlFlow::Continue;
+        }
+        let a = sc.vadjustment();
+        a.set_value((a.value() + f64::from(grown)).max(0.0));
+        glib::ControlFlow::Break
+    }));
+}
+
+thread_local! {
+    /// The message below was shown since the connection went.
+    static SAID: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Scrolled down, the connection banner can't be seen: a short message says it then, once each time the connection goes.
+fn say_out_of_sight(holder: &gtk::Box, win: &Window) {
+    if holder.first_child().is_none() {
+        // (While it is tried again there is no error either.)
+        if !session::access().loading {
+            SAID.set(false);
+        }
+        return;
+    }
+    let Some(sc) = holder.ancestor(gtk::ScrolledWindow::static_type()).and_downcast::<gtk::ScrolledWindow>() else { return };
+    if holder.is_mapped() && sc.vadjustment().value() >= 1.0 && !SAID.replace(true) {
+        win.toast(t("Connection problem"));
+    }
 }
 
 /// Whether a "⋮" menu inside `w` (or `w` itself) is open. A list that is made anew takes the open menu with it, so it waits.

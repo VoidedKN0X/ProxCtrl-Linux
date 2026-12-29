@@ -453,6 +453,13 @@ pub fn empty(icon: &str, title: &str, body: Option<&str>) -> adw::StatusPage {
         s.set_description(Some(&glib::markup_escape_text(b)));
     }
     s.add_css_class("compact");
+    // In a page that scrolls it is as tall as its text: its own scrolled window would shrink to a strip that scrolls by itself.
+    s.connect_map(|s| {
+        let Some(own) = s.first_child().and_downcast::<gtk::ScrolledWindow>() else { return };
+        if s.parent().and_then(|p| p.ancestor(gtk::Viewport::static_type())).is_some() {
+            own.set_vscrollbar_policy(gtk::PolicyType::Never);
+        }
+    });
     s
 }
 

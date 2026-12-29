@@ -182,12 +182,14 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     let search_rev = gtk::Revealer::builder().child(&search).build();
     root.append(&search_rev);
     let banner = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    root.append(&banner);
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["guest-list"]).build();
     list.set_margin_bottom(widgets::BOTTOM_CLEARANCE + 72);
     let content = gtk::Stack::builder().vexpand(true).build();
     content.add_named(&widgets::loading(), Some("loading"));
-    let sc = widgets::scroll(&list);
+    let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+    body.append(&banner);
+    body.append(&list);
+    let sc = widgets::scroll(&body);
     content.add_named(&sc, Some("list"));
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&content));
@@ -195,6 +197,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     fab.connect_map(|_| crate::ui::window::fab_shown(true));
     fab.connect_unmap(|_| crate::ui::window::fab_shown(false));
     overlay.add_overlay(&fab);
+    crate::ui::room::bar(win.widget(), &fab);
     root.append(&overlay);
 
     let me = Rc::new(Tab {
@@ -328,23 +331,15 @@ impl Tab {
         self.fab.set_visible(server.as_ref().is_some_and(|s| !s.read_only) && !selecting);
 
         // Banner: connection problem, or the list is out of date.
-        crate::ui::widgets::let_go(&self.banner);
-        while let Some(c) = self.banner.first_child() {
-            self.banner.remove(&c);
-            crate::ui::release::removed(&c);
-        }
-        if access.error.is_some() {
-            self.banner.append(&crate::ui::parts::connection_banner(&self.win));
-        } else if let Some(e) = &st.error {
-            self.banner.append(&crate::ui::parts::stale_banner(st.updated_at, &anyhow::Error::new(e.clone()), state::refresh_soon));
-        }
+        crate::ui::parts::fill_banner(&self.banner, &self.win, st.error.clone().map(|e| crate::ui::parts::stale_banner(st.updated_at, &anyhow::Error::new(e), state::refresh_soon)));
 
         let filter = self.filter.borrow().clone();
         let shown: Vec<Guest> = sorted(st.guests.iter().filter(|g| filter.matches(g)).cloned().collect(), &p.guest_sort, p.guest_sort_desc);
         *self.shown.borrow_mut() = shown.clone();
         let can_bulk = server.as_ref().is_some_and(|s| !s.read_only) && access.permissions.has_anywhere("/vms", PRIV_POWER);
 
-        if st.guests.is_empty() && st.updated_at == 0 && st.error.is_none() {
+        let nothing_yet = st.guests.is_empty() && st.updated_at == 0;
+        if nothing_yet && st.error.is_none() && access.error.is_none() {
             self.content.set_visible_child_name("loading");
             return;
         }
@@ -358,6 +353,11 @@ impl Tab {
         while let Some(c) = self.list.first_child() {
             self.list.remove(&c);
             crate::ui::release::removed(&c);
+        }
+        if nothing_yet {
+            // (Nothing could be loaded: the banner says why.)
+            self.built.replace(None);
+            return;
         }
         if st.guests.is_empty() {
             let body = if access.permissions.has_anywhere("/vms", "VM.Audit") || access.loading {

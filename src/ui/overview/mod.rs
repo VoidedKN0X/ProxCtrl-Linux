@@ -56,10 +56,9 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
         shown_attention: Default::default(),
         shown_guests: Default::default(),
     });
-    outer.append(&v.banner);
     let body = column();
     body.set_margin_bottom(BOTTOM_CLEARANCE);
-    for part in [&v.nodes, &v.attention, &v.guests] {
+    for part in [&v.banner, &v.nodes, &v.attention, &v.guests] {
         body.append(part);
     }
     let sc = widgets::scroll(&body);
@@ -149,12 +148,7 @@ fn rebuild(v: &Rc<View>) {
 fn render(v: &Rc<View>) {
     let st = store::state();
     let p = prefs::load();
-    clear(&v.banner);
-    if session::access().error.is_some() {
-        v.banner.append(&parts::connection_banner(&v.win));
-    } else if let Some(e) = st.error.clone() {
-        v.banner.append(&parts::stale_banner(st.updated_at, &anyhow::Error::new(e), || refresh_now(true)));
-    }
+    parts::fill_banner(&v.banner, &v.win, st.error.clone().map(|e| parts::stale_banner(st.updated_at, &anyhow::Error::new(e), || refresh_now(true))));
     let loading = st.nodes.is_empty() && st.updated_at == 0 && st.error.is_none();
     render_nodes(v, &st, &p, loading);
     render_attention(v, &st, &p);

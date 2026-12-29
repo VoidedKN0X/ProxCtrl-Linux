@@ -45,10 +45,12 @@ impl Wizard {
         label.set_margin_top(4);
         label.set_margin_bottom(4);
         outer.append(&label);
-        outer.append(&crate::ui::parts::connection_banner(win));
         let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
         holder.set_margin_bottom(16);
-        outer.append(&widgets::scroll(&holder));
+        let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
+        body.append(&crate::ui::parts::connection_banner(win));
+        body.append(&holder);
+        outer.append(&widgets::scroll(&body));
         let bar = gtk::Box::builder().spacing(10).margin_start(12).margin_end(12).margin_top(8).margin_bottom(12).homogeneous(true).build();
         let back = gtk::Button::builder().label(t("Back")).css_classes(["pill"]).build();
         let next = gtk::Button::builder().css_classes(["cta"]).build();
@@ -61,6 +63,8 @@ impl Wizard {
         bar.append(&back);
         bar.append(&next);
         outer.append(&bar);
+        // (With the keyboard open on its side: the whole line that is typed in, and Next again when the keyboard goes.)
+        crate::ui::room::only_with(win.widget(), &bar);
         let (page, _) = widgets::page(title, &outer);
         let w = Rc::new(Wizard {
             page,

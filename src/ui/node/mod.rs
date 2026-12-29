@@ -60,10 +60,10 @@ pub fn tab(win: &Window, header: &adw::HeaderBar) -> gtk::Widget {
     let banner = gtk::Box::new(gtk::Orientation::Vertical, 0);
     let chips = gtk::Box::new(gtk::Orientation::Vertical, 0);
     outer.append(&widgets::tab_title(t("Node")));
-    outer.append(&banner);
     outer.append(&chips);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
     col.set_margin_bottom(BOTTOM_CLEARANCE);
+    col.append(&banner);
     let tracker = TaskTracker::new();
     col.append(tracker.widget());
     let body = gtk::Box::new(gtk::Orientation::Vertical, 0);
@@ -341,18 +341,16 @@ impl Tab {
         let node = self.node();
         let entry = node.as_ref().and_then(|n| ov.nodes.iter().find(|x| &x.node == n).cloned());
         let st = self.st.borrow();
-        clear(&self.banner);
-        if access.error.is_some() {
-            self.banner.append(&parts::connection_banner(&self.win));
-        } else if let Some(e) = st.status_error.clone() {
+        let stale = st.status_error.clone().map(|e| {
             let me = self.clone();
-            self.banner.append(&parts::stale_banner(st.status_at, &anyhow::Error::new(e), move || {
+            parts::stale_banner(st.status_at, &anyhow::Error::new(e), move || {
                 let me = me.clone();
                 rt::spawn_local(async move {
                     me.load_status().await;
                 });
-            }));
-        }
+            })
+        });
+        parts::fill_banner(&self.banner, &self.win, stale);
         // Node chips with more than one node.
         clear(&self.chips);
         if ov.nodes.len() > 1 {
