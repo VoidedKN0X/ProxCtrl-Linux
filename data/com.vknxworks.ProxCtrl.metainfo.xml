@@ -87,6 +87,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.27" date="2026-12-29">
+      <description>
+        <p>The numbers of processor, memory and disk stand under their name there, on a node and on a guest, and long names go on in the next line. While your server doesn't answer, the overview no longer says that a node is online.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.27</url>
+    </release>
     <release version="1.0.26" date="2026-12-29">
       <description>
         <p>With a finger, a page now also scrolls when you start on a guest's notes, and scrolling from a link in them no longer opens it. A drag to the right on a chart or on a VM's screen stays there instead of taking you back to the previous page; from the left edge you still go back, and the VM no longer gets a click from that. Tested with a real touch on a PC with the phone's system and a stand-in for the server. On a Fairphone 6 the notes, the charts, the update from 1.0.25 with PIN unlock, a new PIN and a restart were checked, with a mouse pointer instead of a finger. A real Proxmox server was not tried.</p>

@@ -4,6 +4,14 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.27 (2026-12-30)
+
+**Fixed: used and total memory can be read in very large text.** The numbers of processor, memory and disk stand under their name there, on a node and on a guest, and long names go on in the next line. While your server doesn't answer, the overview no longer says that a node is online.
+
+**The app lock.** With a keyboard, Enter gives your PIN also when a digit button has the focus; before, it typed that digit. After "Forgot PIN?" and Cancel you can type at once. And "Forgot PIN?" erases nothing any more if you opened the app with your finger while your phone was still asking for its password.
+
+Tested on a PC with the phone's system and a made-up server: the pages with long names in normal and very large text, the pages in German and French in very large text, the PIN page with a keyboard, the PIN page and its questions in German and French in very large text upright and on its side, "Forgot PIN?" refused, agreed to, and agreed to after the app was opened by a made-up fingerprint. On a Fairphone 6: the update from 1.0.26 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: a real Proxmox server, the phone's own password prompt and fingerprint reader.
+
 ## v1.0.26 (2026-12-29)
 
 With a finger, a page now also scrolls when you start on a guest's notes, and scrolling from a link in them no longer opens it. A drag to the right on a chart or on a VM's screen stays there instead of taking you back to the previous page; from the left edge you still go back, and the VM no longer gets a click from that. Tested with a real touch on a PC with the phone's system and a stand-in for the server. On a Fairphone 6 the notes, the charts, the update from 1.0.25 with PIN unlock, a new PIN and a restart were checked, with a mouse pointer instead of a finger. A real Proxmox server was not tried.
