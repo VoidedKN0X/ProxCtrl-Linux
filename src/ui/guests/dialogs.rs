@@ -428,6 +428,7 @@ pub fn move_disk(win: &Window, r: &GuestRef, disk: &Disk, has_snapshots: bool, o
                 let allowed = session::can(&format!("/storage/{}", s.id), "Datastore.AllocateSpace");
                 any_denied |= !allowed;
                 let tb = gtk::ToggleButton::builder().label(f("{a0} · {a1} free", &[("a0", &s.id), ("a1", &fmt::bytes(s.avail))])).sensitive(allowed).build();
+                crate::ui::widgets::wrap_labels(tb.upcast_ref());
                 match &first {
                     Some(g) => tb.set_group(Some(g)),
                     None => first = Some(tb.clone()),

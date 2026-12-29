@@ -585,22 +585,24 @@ pub fn text(s: &str, css: &[&str]) -> gtk::Label {
 
 /// Long words on a button go on a second line when it would be wider than the screen (large text).
 pub fn wraps(content: adw::ButtonContent) -> adw::ButtonContent {
-    fn go(w: &gtk::Widget) {
-        if let Some(l) = w.downcast_ref::<gtk::Label>() {
-            l.set_wrap(true);
-            l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
-            // (Otherwise a tall button asks for two lines although one would fit.)
-            l.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
-            l.set_justify(gtk::Justification::Center);
-        }
-        let mut c = w.first_child();
-        while let Some(x) = c {
-            go(&x);
-            c = x.next_sibling();
-        }
-    }
-    go(content.upcast_ref());
+    wrap_labels(content.upcast_ref());
     content
+}
+
+/// [wraps] for every label in `w`.
+pub fn wrap_labels(w: &gtk::Widget) {
+    if let Some(l) = w.downcast_ref::<gtk::Label>() {
+        l.set_wrap(true);
+        l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        // (Otherwise a tall button asks for two lines although one would fit.)
+        l.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+        l.set_justify(gtk::Justification::Center);
+    }
+    let mut c = w.first_child();
+    while let Some(x) = c {
+        wrap_labels(&x);
+        c = x.next_sibling();
+    }
 }
 
 /// The two parts of `row` go under each other when they are wider than the screen (large text, long words).

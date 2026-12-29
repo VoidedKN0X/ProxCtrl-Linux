@@ -63,7 +63,9 @@ impl Wizard {
         bar.append(&back);
         bar.append(&next);
         outer.append(&bar);
-        // (With the keyboard open on its side: the whole line that is typed in, and Next again when the keyboard goes.)
+        // (With the keyboard open on its side: the whole line that is typed in, and the step and Next again when the
+        // keyboard goes.)
+        crate::ui::room::only_with(win.widget(), &label);
         crate::ui::room::only_with(win.widget(), &bar);
         let (page, _) = widgets::page(title, &outer);
         let w = Rc::new(Wizard {
@@ -261,6 +263,7 @@ pub fn chips<T: Clone + PartialEq + 'static>(parent: &gtk::Box, options: Vec<(T,
     let mut first: Option<gtk::ToggleButton> = None;
     for (v, l) in options {
         let tb = gtk::ToggleButton::builder().label(l).sensitive(enabled(&v)).build();
+        widgets::wrap_labels(tb.upcast_ref());
         if let Some(f) = &first {
             tb.set_group(Some(f));
         } else {

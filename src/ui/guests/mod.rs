@@ -177,6 +177,8 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     let actions = gtk::Grid::builder().column_spacing(8).row_spacing(8).column_homogeneous(true).margin_start(12).margin_end(12).margin_bottom(4).build();
     sel.append(&actions);
     head.add_named(&sel, Some("select"));
+    // (With the keyboard open on a phone on its side the search field stands at the top.)
+    crate::ui::room::only_with(win.widget(), &head);
     root.append(&head);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search by name or ID")).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).build();
     let search_rev = gtk::Revealer::builder().child(&search).build();
@@ -671,6 +673,7 @@ pub fn chip_flow(items: Vec<(String, String, bool)>, on: impl Fn(String) + 'stat
     let mut first: Option<gtk::ToggleButton> = None;
     for (k, l, active) in items {
         let tb = gtk::ToggleButton::builder().label(l).active(active).build();
+        widgets::wrap_labels(tb.upcast_ref());
         match &first {
             Some(f) => tb.set_group(Some(f)),
             None => first = Some(tb.clone()),
