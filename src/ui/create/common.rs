@@ -245,6 +245,7 @@ pub fn text_area(parent: &gtk::Box, label: &str, value: &str, hint_text: &str, o
     parent.append(&gtk::Label::builder().label(label).xalign(0.0).css_classes(["caption-heading"]).margin_start(22).margin_top(8).build());
     let tv = gtk::TextView::builder().wrap_mode(gtk::WrapMode::WordChar).top_margin(10).bottom_margin(10).left_margin(12).right_margin(12).monospace(true).build();
     tv.buffer().set_text(value);
+    crate::ui::widgets::follows_cursor(&tv);
     let frame = gtk::Frame::builder().child(&tv).margin_start(12).margin_end(12).margin_top(4).css_classes(["view"]).build();
     frame.set_size_request(-1, 96);
     parent.append(&frame);

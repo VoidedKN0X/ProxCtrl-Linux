@@ -38,12 +38,13 @@ impl Window {
             .default_width(400)
             .default_height(800)
             .width_request(360)
-            .height_request(140)
+            .height_request(120)
             .build();
         crate::ui::cover::install(&win, &overlay);
         crate::rt::watch_touch(&win);
         // Typing in a question goes on when the window gets lower or is turned (calm.rs).
         crate::ui::calm::dialogs(&win);
+        crate::ui::inview::pages(&win);
         crate::ui::release::watch(&win, &nav);
         // With notifications on, closing the window keeps the checks running in the background.
         win.connect_close_request(|w| {

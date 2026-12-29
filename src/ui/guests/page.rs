@@ -755,7 +755,7 @@ impl Page {
             let m = self.clone();
             item(t("Delete"), why, "user-trash-symbolic", !busy && why.is_none(), true, Box::new(move || m.delete_dialog()));
         }
-        pop.set_child(Some(&b));
+        crate::ui::menus::fill(&pop, &b);
         // The old menu's buttons hold this screen: it goes (release.rs).
         if let Some(old) = self.menu.popover() {
             self.menu.set_popover(None::<&gtk::Popover>);
