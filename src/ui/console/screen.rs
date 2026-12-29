@@ -120,8 +120,12 @@ impl Screen {
         }
         {
             let (me, start, moved, long) = (Rc::downgrade(self), start.clone(), moved.clone(), long.clone());
-            drag.connect_drag_update(move |_, dx, dy| {
+            drag.connect_drag_update(move |g, dx, dy| {
                 let Some(me) = me.upgrade() else { return };
+                if swipe_back(g) {
+                    return;
+                }
+                crate::ui::aside::any(g, dx, dy);
                 if long.get() {
                     return;
                 }
@@ -137,10 +141,12 @@ impl Screen {
         }
         {
             let (me, start, moved, long) = (Rc::downgrade(self), start.clone(), moved.clone(), long.clone());
-            drag.connect_drag_end(move |_, dx, dy| {
+            drag.connect_drag_end(move |g, dx, dy| {
                 let Some(me) = me.upgrade() else { return };
                 let (sx, sy) = start.get();
-                if long.get() {
+                // (Taken by the page, as a swipe back from the edge: not a click on the guest's screen.)
+                let taken = g.last_updated_sequence().is_some_and(|q| g.sequence_state(&q) == gtk::EventSequenceState::Denied);
+                if long.get() || taken || (dx.hypot(dy) > 8.0 && swipe_back(g)) {
                     return;
                 }
                 if moved.get() {
@@ -261,4 +267,9 @@ impl Screen {
         self.picture.set_paintable(Some(&tex));
         self.texture.replace(Some(tex));
     }
+}
+
+/// A finger from the left edge of the window goes back. (A mouse can't: its drag there is for the guest.)
+fn swipe_back(g: &gtk::GestureDrag) -> bool {
+    g.device().is_some_and(|d| d.source() == gtk::gdk::InputSource::Touchscreen) && crate::ui::aside::from_edge(g)
 }

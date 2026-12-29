@@ -46,6 +46,7 @@ impl Window {
         crate::ui::calm::dialogs(&win);
         crate::ui::inview::pages(&win);
         crate::ui::release::watch(&win, &nav);
+        crate::ui::touchtext::install(&win);
         // With notifications on, closing the window keeps the checks running in the background.
         win.connect_close_request(|w| {
             if crate::notify::keeps_running() {

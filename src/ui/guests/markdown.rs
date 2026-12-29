@@ -187,6 +187,7 @@ fn label(markup: &str, css: &[&str], win: &Window) -> gtk::Label {
         }
         glib::Propagation::Stop
     });
+    crate::ui::links::free(&l);
     l
 }
 
