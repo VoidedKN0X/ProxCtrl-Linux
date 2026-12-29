@@ -159,8 +159,10 @@ fn render_nodes(v: &Rc<View>, st: &crate::api::overview::OverviewState, p: &pref
     let shell = |n: &NodeEntry| n.is_online() && session::can(&crate::api::node::acl(&n.node), crate::api::node::PRIV_CONSOLE);
     let status = |n: &NodeEntry| st.node_status.get(&n.node);
     let rrd = |n: &NodeEntry| st.rrd.get(&n.node).map(|r| r.as_slice()).unwrap_or(&[]);
+    // (After an error the figures are the old ones, and whether the node is online isn't known.)
+    let known = st.error.is_none();
     let mut shown = v.shown_nodes.borrow_mut();
-    let same = !shown.is_empty() && shown.len() == st.nodes.len() && st.nodes.iter().zip(shown.iter()).all(|(n, s)| s.shape == shape(n, status(n), shell(n)));
+    let same = !shown.is_empty() && shown.len() == st.nodes.len() && st.nodes.iter().zip(shown.iter()).all(|(n, s)| s.shape == shape(n, status(n), shell(n), known));
     if !same {
         shown.clear();
         clear(&v.nodes);
@@ -169,7 +171,7 @@ fn render_nodes(v: &Rc<View>, st: &crate::api::overview::OverviewState, p: &pref
             return;
         }
         for n in &st.nodes {
-            let view = node_section(&v.win, n, status(n), shell(n));
+            let view = node_section(&v.win, n, status(n), shell(n), known);
             v.nodes.append(&view.root);
             shown.push(view);
         }
@@ -296,20 +298,20 @@ fn threads(node: &NodeEntry, status: &NodeStatus) -> i64 {
 
 /// Everything about a node that decides which widgets its section has. While it stays the same, only
 /// their figures change.
-fn shape(node: &NodeEntry, status: Option<&NodeStatus>, shell: bool) -> String {
-    format!("{:?}", (&node.node, node.is_online(), shell, status.map(|s| (threads(node, s), s.swap_total > 0))))
+fn shape(node: &NodeEntry, status: Option<&NodeStatus>, shell: bool, known: bool) -> String {
+    format!("{:?}", (&node.node, node.is_online(), shell, known, status.map(|s| (threads(node, s), s.swap_total > 0))))
 }
 
 /// One node: a mono label and the node's name as the headline, the CPU load as the accent hero card,
 /// memory and root disk as two cards, then the rest of the details. Its figures come with [NodeView::update].
-fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, shell: bool) -> NodeView {
+fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, shell: bool, known: bool) -> NodeView {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 10);
     b.add_css_class("ov-node");
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     let texts = gtk::Box::new(gtk::Orientation::Vertical, 6);
     texts.set_hexpand(true);
-    let label = widgets::label(&f("Node · {a0}", &[("a0", &if node.is_online() { t("Online") } else { t("Offline") })]));
-    if !node.is_online() {
+    let label = widgets::label(&if known { f("Node · {a0}", &[("a0", &if node.is_online() { t("Online") } else { t("Offline") })]) } else { t("Node").to_string() });
+    if known && !node.is_online() {
         label.add_css_class("error-text");
     }
     texts.append(&label);
@@ -326,7 +328,7 @@ fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, she
     go_node_on_click(win, &texts);
     b.append(&head);
     let live = status.map(|st| node_details(win, &b, node, st));
-    NodeView { root: b, shape: shape(node, status, shell), version, live }
+    NodeView { root: b, shape: shape(node, status, shell, known), version, live }
 }
 
 impl NodeView {
@@ -858,11 +860,11 @@ mod tests {
         let n = node("pve", "online");
         let a = NodeStatus { cpu: 0.12, cpus: 16, mem_used: 40, swap_total: 8, uptime: 100, ..Default::default() };
         let b = NodeStatus { cpu: 0.52, mem_used: 44, uptime: 105, ..a.clone() };
-        assert_eq!(shape(&n, Some(&a), true), shape(&n, Some(&b), true));
+        assert_eq!(shape(&n, Some(&a), true, true), shape(&n, Some(&b), true, true));
         // The number of threads falls back to the node list's.
-        assert_eq!(shape(&n, Some(&a), true), shape(&n, Some(&NodeStatus { cpus: 0, ..a.clone() }), true));
-        for other in [shape(&node("pve", "offline"), Some(&a), true), shape(&node("pve2", "online"), Some(&a), true), shape(&n, None, true), shape(&n, Some(&a), false), shape(&n, Some(&NodeStatus { swap_total: 0, ..a.clone() }), true)] {
-            assert_ne!(shape(&n, Some(&a), true), other);
+        assert_eq!(shape(&n, Some(&a), true, true), shape(&n, Some(&NodeStatus { cpus: 0, ..a.clone() }), true, true));
+        for other in [shape(&node("pve", "offline"), Some(&a), true, true), shape(&node("pve2", "online"), Some(&a), true, true), shape(&n, None, true, true), shape(&n, Some(&a), true, false), shape(&n, Some(&a), false, true), shape(&n, Some(&NodeStatus { swap_total: 0, ..a.clone() }), true, true)] {
+            assert_ne!(shape(&n, Some(&a), true, true), other);
         }
     }
 }

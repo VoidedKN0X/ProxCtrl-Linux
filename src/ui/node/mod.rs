@@ -641,12 +641,20 @@ fn usage_line(label: &str, value: &str, fraction: Option<f64>, warn: u32) -> gtk
     b.set_margin_top(10);
     b.set_margin_bottom(10);
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 8);
-    row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).css_classes(["heading"]).build());
-    row.append(&gtk::Label::builder().label(value).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).justify(gtk::Justification::Right).css_classes(["caption", "muted"]).build());
+    // Large text: the value goes under the name, beside it it had a column of two letters.
+    let large = widgets::large_text();
+    row.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).wrap(large).css_classes(["heading"]).build());
+    let value = gtk::Label::builder().label(value).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(if large { 0.0 } else { 1.0 }).justify(if large { gtk::Justification::Left } else { gtk::Justification::Right }).css_classes(["caption", "muted"]).build();
+    if !large {
+        row.append(&value);
+    }
     if let Some(fr) = fraction {
         row.append(&gtk::Label::builder().label(f("{a0}%", &[("a0", &fmt::percent(fr))])).css_classes(["heading"]).build());
     }
     b.append(&row);
+    if large {
+        b.append(&value);
+    }
     b.append(&parts::usage_bar(fraction, warn));
     gtk::ListBoxRow::builder().child(&b).activatable(false).build()
 }

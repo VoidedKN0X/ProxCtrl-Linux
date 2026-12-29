@@ -165,9 +165,11 @@ fn title(g: &Guest) -> gtk::Box {
 fn meter(label: &str, fraction: Option<f64>, warn: Option<u32>) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 3);
     b.set_hexpand(true);
-    let top = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    // (Large text: "C…" stood beside the figure.)
+    let large = crate::ui::widgets::large_text();
+    let top = gtk::Box::new(if large { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal }, 0);
     top.append(&gtk::Label::builder().label(label).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
-    let v = gtk::Label::builder().label(pct(fraction)).css_classes(["caption", "numeric"]).build();
+    let v = gtk::Label::builder().label(pct(fraction)).xalign(if large { 0.0 } else { 0.5 }).css_classes(["caption", "numeric"]).build();
     if let Some(w) = warn {
         match crate::ui::parts::usage_class(fraction, w) {
             "error" => v.add_css_class("error-text"),

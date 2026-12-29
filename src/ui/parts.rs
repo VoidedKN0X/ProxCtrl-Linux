@@ -73,7 +73,7 @@ impl TaskTracker {
         let close = gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text(t("Dismiss")).css_classes(["flat", "circular"]).valign(gtk::Align::Start).build();
         row.append(&close);
         card.append(&row);
-        let sub = gtk::Label::builder().xalign(0.0).wrap(true).css_classes(["caption"]).margin_start(32).build();
+        let sub = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption"]).margin_start(32).build();
         card.append(&sub);
         let log = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).selectable(true).css_classes(["log", "caption"]).margin_start(32).lines(12).ellipsize(gtk::pango::EllipsizeMode::End).build();
         card.append(&log);

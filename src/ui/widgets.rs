@@ -14,6 +14,11 @@ use crate::i18n::t;
 use crate::rt;
 use crate::ui::window::Window;
 
+/// Text more than a quarter larger than normal (GNOME's text size).
+pub fn large_text() -> bool {
+    gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) > 98304 * 5 / 4
+}
+
 /// Space under a tab's content for the floating tab bar.
 pub const BOTTOM_CLEARANCE: i32 = 88;
 

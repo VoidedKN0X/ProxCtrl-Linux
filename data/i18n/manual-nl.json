@@ -155,5 +155,7 @@
 "Saved, but something may be missing": "Opgeslagen, maar er kan iets ontbreken",
 "What you saved before couldn't be read, so this list is empty. What couldn't be read was not deleted.": "Wat je eerder had opgeslagen kon niet gelezen worden, daarom is deze lijst leeg. Wat niet gelezen kon worden, is niet verwijderd.",
 "What you saved before can't be opened right now. Nothing was deleted. Close the app and open it again.": "Wat je eerder had opgeslagen kan nu niet geopend worden. Er is niets verwijderd. Sluit de app en open hem weer.",
-"They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ze zijn versleuteld, en de sleutelbos van deze telefoon antwoordt niet. Ze komen terug zodra die antwoordt. Er is niets verwijderd."
+"They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ze zijn versleuteld, en de sleutelbos van deze telefoon antwoordt niet. Ze komen terug zodra die antwoordt. Er is niets verwijderd.",
+"Confirm with your phone's password": "Bevestig met het wachtwoord van je telefoon",
+"Couldn't confirm it's you. Nothing was deleted.": "Kon niet bevestigen dat jij het bent. Er is niets verwijderd."
 }
