@@ -5,7 +5,7 @@
 A native GTK4/libadwaita version of [ProxCtrl](https://github.com/VoidedKN0X/ProxCtrl), the app that
 manages your [Proxmox VE](https://www.proxmox.com/en/proxmox-virtual-environment) 8 or 9 server,
 for Linux phones (postmarketOS/Alpine, Phosh). Written in Rust against the Proxmox VE API, with the
-Ctrl Tonal look of the Android app (1.17). No Android runtime, no emulation, no web view: the consoles
+Ctrl Tonal look of the Android app. No Android runtime, no emulation, no web view: the consoles
 are native too (a VTE terminal for containers and the node shell, and a built-in VNC client for VM
 screens).
 
@@ -77,7 +77,7 @@ Everything ProxCtrl for Android does, on a Linux phone:
   full, node memory or CPU high for a chosen period, guest stopped unexpectedly, task failed, backup
   failed, storage almost full, ZFS pool degraded, disk SMART failure, server unreachable, updates
   available), one notification per problem that goes away when the problem does, and **push from
-  Proxmox** through your own ntfy server (see below).
+  Proxmox** through your own ntfy server (see below). With [NtfyCtrl](https://github.com/VoidedKN0X/NtfyCtrl-Linux) installed and switched on, ProxCtrl doesn't keep running for this: NtfyCtrl's small service wakes it for each push or check.
 - **Several servers**, signed in with an API token or a password (two-factor codes too), with a list
   of what each sign-in is allowed to do; anything not allowed is greyed out.
 - **Works offline**: the last Overview and guest list stay on screen, marked as out of date, when the
@@ -95,10 +95,13 @@ Everything ProxCtrl for Android does, on a Linux phone:
   **Confirm changes** before anything changes a server, **Background checks while locked** (off:
   your logins are also encrypted with the PIN while ProxCtrl is locked), and "Forgot PIN?", which asks for the phone's own
   password and erases everything ProxCtrl keeps here, the lock last.
+- **Short vibrations** when you switch tabs, flip a switch or type your PIN; a firmer one when you hold
+  a guest in the list or a VM's screen, and after a wrong PIN. They follow the phone's own feedback
+  setting (feedbackd): on silent nothing vibrates. The app has no switch of its own for them.
 - **Ctrl Tonal look**: every screen in deep tones of one colour (soft light ones in light mode),
   worked out from ProxCtrl's yellow or, with **Colour from wallpaper** (on by default), from the
   phone's accent colour; solid rounded cards, the CPU load as a glowing ring, a floating pill tab
-  bar that blurs what scrolls under it, **Reduce transparency**, light ticks through feedbackd on switches and tabs, and the system
+  bar that blurs what scrolls under it, **Reduce transparency**, and the system
   fonts only. System, Light, Dark and Pure black themes, a tablet layout, and English, Dutch, French
   and German following the phone's language. And a hidden easter egg.
 
@@ -190,7 +193,7 @@ marking copied console text as sensitive for keyboards, the console's
 rotate button (apps can't turn the screen), the Material You wallpaper palette (Phosh offers one
 accent colour, so the tones are worked out from it the way ProxCtrl works them out from its own
 yellow), the Android Share menu (console text is saved to a file
-you pick instead), and the Android Keystore/StrongBox (secrets and keys live in the keyring instead).
+you pick instead), and the Android Keystore (secrets and keys live in the keyring instead).
 On Android the ntfy app receives pushes; here ProxCtrl subscribes to your ntfy server itself.
 
 ## Development
