@@ -172,7 +172,7 @@ for ZFS and SMART) and send a test notification. The background checks keep runn
 ## Privacy
 
 ProxCtrl only talks to the Proxmox servers you add (and, if you turn on push, your own ntfy server). No
-analytics, no crash reports, no third parties. Tokens and passwords stay in the phone's keyring; the
+analytics, no crash reports, no third parties. Token secrets and passwords are kept encrypted, with a key in the phone's keyring; the
 app lock can seal them with your PIN. **Run in the background** (Settings › Notifications) decides
 whether ProxCtrl keeps running after you close it: off, nothing of ProxCtrl runs or starts at login.
 
