@@ -4,6 +4,16 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.28 (2026-12-30)
+
+**Texts that were cut can be read to their end:** names of templates, disks and storage, what is wrong with a storage pool and what to do about it, services, updates, tasks and the small headings. In very large text a guest's state stands under its name, which goes on in the next line.
+
+**The lock page on its side.** It starts at its top and goes back there after a wrong PIN, so "Wrong PIN" is in sight. The same for "Confirm the change".
+
+**German:** a few texts whose words broke in the middle in very large text are worded differently.
+
+Tested on a PC with the phone's system and a made-up server: 39 pages in German and French in very large text and with long names; a list of 200 tasks; "Confirm the change" with a wrong and the right PIN, upright and on its side; the PIN page with a keyboard and by touch, "Forgot PIN?" refused and agreed to; 400 starts, half of them locked. On a Fairphone 6, with the same made-up server: the update from 1.0.27 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: a real Proxmox server, the phone's own password prompt and fingerprint reader.
+
 ## v1.0.27 (2026-12-30)
 
 **Fixed: used and total memory can be read in very large text.** The numbers of processor, memory and disk stand under their name there, on a node and on a guest, and long names go on in the next line. While your server doesn't answer, the overview no longer says that a node is online.

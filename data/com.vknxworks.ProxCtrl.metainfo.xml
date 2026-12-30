@@ -87,6 +87,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.28" date="2026-12-30">
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.28</url>
+    </release>
     <release version="1.0.27" date="2026-12-29">
       <description>
         <p>The numbers of processor, memory and disk stand under their name there, on a node and on a guest, and long names go on in the next line. While your server doesn't answer, the overview no longer says that a node is online.</p>
