@@ -411,6 +411,12 @@ pub fn close() {
     }
 }
 
+/// The keyring is open, or its question was answered (it stays up for two minutes).
+pub async fn keyring_opens() -> bool {
+    guard::ask_again();
+    guard::keyring(crate::app_id(), keys::LOCK_PEPPER, guard::Secret::Get).await.is_ok()
+}
+
 /// Turns the lock off and forgets every key. Unseal what you need first. False: the keyring didn't
 /// answer, so the lock is still on as it was: only the mark left there would bring the lock back with
 /// no PIN that opens it, so that goes first. Blocking (it asks the keyring).
