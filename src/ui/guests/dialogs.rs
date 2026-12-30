@@ -73,12 +73,12 @@ pub fn edit_resources(win: &Window, kind: GuestType, res: &Resources, running: b
     digits(&cores, 3);
     let mem = adw::EntryRow::builder().title(t("Memory (MiB)")).text(res.memory_mib.to_string()).sensitive(can_mem).build();
     digits(&mem, 8);
-    l.append(&cores);
-    l.append(&mem);
+    crate::ui::widgets::append_field(&l, &cores);
+    crate::ui::widgets::append_field(&l, &mem);
     let swap = adw::EntryRow::builder().title(t("Swap (MiB)")).text(res.swap_mib.map(|s| s.to_string()).unwrap_or_default()).sensitive(can_mem).build();
     digits(&swap, 8);
     if kind == GuestType::Lxc {
-        l.append(&swap);
+        crate::ui::widgets::append_field(&l, &swap);
     }
     b.append(&l);
     let mem_hint = caption("");
@@ -219,16 +219,16 @@ pub fn grow_disk(win: &Window, vmid: i64, disk: &Disk, on: impl Fn(i64) + 'stati
     let l = list();
     let add = adw::EntryRow::builder().title(t("Add (GiB)")).build();
     digits(&add, 5);
-    l.append(&add);
+    crate::ui::widgets::append_field(&l, &add);
     b.append(&l);
     let new_size = caption("");
     b.append(&new_size);
-    let warn = gtk::Label::builder().label(t("This can't be undone.")).xalign(0.0).css_classes(["caption", "error-text"]).build();
+    let warn = gtk::Label::builder().label(t("This can't be undone.")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption", "error-text"]).build();
     b.append(&warn);
     let confirm = adw::EntryRow::builder().title(f("Type {a0} to confirm", &[("a0", &vmid)])).build();
     digits(&confirm, 10);
     let l2 = list();
-    l2.append(&confirm);
+    crate::ui::widgets::append_field(&l2, &confirm);
     b.append(&l2);
     let d = form_dialog(&f("Grow {a0}?", &[("a0", &disk.key)]), Some(&f("The disk is {a0} now. It can only be made bigger, never smaller again, so pick the extra space carefully. The partitions and file system inside the guest may need to be grown too.", &[("a0", &fmt::bytes(disk.size.unwrap_or(0)))])), &b, t("Grow"), true, false);
     let size = disk.size.unwrap_or(0);
@@ -261,8 +261,8 @@ pub fn clone(win: &Window, r: &GuestRef, source_name: &str, template: bool, on: 
     let id = adw::EntryRow::builder().title(t("New ID")).build();
     digits(&id, 9);
     let name = adw::EntryRow::builder().title(if r.kind == GuestType::Lxc { t("Hostname") } else { t("Name") }).text(if source_name.trim().is_empty() { String::new() } else { format!("{source_name}-clone") }).build();
-    l.append(&id);
-    l.append(&name);
+    crate::ui::widgets::append_field(&l, &id);
+    crate::ui::widgets::append_field(&l, &name);
     b.append(&l);
     let id_note = gtk::Label::builder().xalign(0.0).css_classes(["caption", "error-text"]).visible(false).build();
     b.append(&id_note);
@@ -271,7 +271,7 @@ pub fn clone(win: &Window, r: &GuestRef, source_name: &str, template: bool, on: 
     let l2 = list();
     // Only templates can be cloned linked; normal guests are always copied in full.
     let full = adw::SwitchRow::builder().title(t("Full clone")).subtitle(if template { t("A full clone is a complete, independent copy. A linked clone shares the template's disks, is created in seconds and uses less space, but needs the template to stay.") } else { t("Guests that aren't templates are always copied in full.") }).active(!template).sensitive(template).build();
-    full.set_subtitle_lines(6);
+    full.set_subtitle_lines(0);
     l2.append(&full);
     b.append(&l2);
     let storage_head = heading(t("Disks of the copy go to"));
@@ -367,11 +367,11 @@ pub fn move_disk(win: &Window, r: &GuestRef, disk: &Disk, has_snapshots: bool, o
     b.append(&fmt_box);
     let l = list();
     let delete = adw::SwitchRow::builder().title(t("Delete the original")).subtitle(t("Off: the old disk stays on its storage as an unused disk.")).build();
-    delete.set_subtitle_lines(4);
+    delete.set_subtitle_lines(0);
     l.append(&delete);
     let limit = adw::EntryRow::builder().title(t("Speed limit (MiB/s, optional)")).build();
     digits(&limit, 6);
-    l.append(&limit);
+    crate::ui::widgets::append_field(&l, &limit);
     b.append(&l);
     b.append(&caption(t("Empty = the storage or datacenter limit")));
     if r.kind == GuestType::Qemu {
@@ -507,7 +507,7 @@ pub fn migrate(win: &Window, label: &str, kind: GuestType, running: bool, target
         }));
     }
     let local = adw::SwitchRow::builder().title(t("Move local disks too")).subtitle(t("Needed when the VM has disks on storage that only this node has. Slower: the disks are copied while the VM runs")).build();
-    local.set_subtitle_lines(5);
+    local.set_subtitle_lines(0);
     if running && kind == GuestType::Qemu {
         let l = list();
         l.append(&local);

@@ -161,9 +161,13 @@ fn content(win: &Window) -> gtk::Box {
         g.add(&widgets::switch_row(t("Background checks while locked"), Some(t("On: notifications keep checking your servers while ProxCtrl is locked, so your server logins stay usable in the background. Off (most secure): the logins are also encrypted with your app PIN, and background checks wait until you unlock")), Some("preferences-system-notifications-symbolic"), s.background_checks, move |on| {
             prefs::update(|p| p.background_checks = on);
             // Only while unlocked, so every login can be encrypted again.
-            if let Err(e) = servers::reseal_all() {
-                w.toast(&crate::ui::util::humanize(&e));
-            }
+            // (Not on the window's thread: it asks the keyring, and the window would stand still for as long as that is silent.)
+            let w = w.clone();
+            gtk::glib::spawn_future_local(async move {
+                if let Ok(Err(e)) = gtk::gio::spawn_blocking(servers::reseal_all).await {
+                    w.toast(&crate::ui::util::humanize(&e));
+                }
+            });
         }));
     }
     body.append(&g.root);

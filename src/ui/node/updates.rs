@@ -154,7 +154,7 @@ impl Screen {
         stack.add_named(&widgets::loading(), Some("loading"));
         b.append(&stack);
         let tv = adw::ToolbarView::new();
-        tv.add_top_bar(&adw::HeaderBar::new());
+        tv.add_top_bar(&crate::ui::widgets::sheet_bar(&d.title()));
         tv.set_content(Some(&gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).child(&b).build()));
         d.set_child(Some(&tv));
         d.present(Some(self.win.widget()));

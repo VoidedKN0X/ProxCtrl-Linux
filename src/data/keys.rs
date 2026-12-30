@@ -32,12 +32,10 @@ async fn keyring(kind: &str, what: Secret) -> Option<Option<Vec<u8>>> {
 
 /// Runs `fut` to completion from any thread (the GTK main thread or a Tokio worker).
 fn block<T: Send + 'static>(fut: impl std::future::Future<Output = T> + Send + 'static) -> T {
-    if tokio::runtime::Handle::try_current().is_ok() {
-        // A runtime of its own: the shared one may have every worker waiting on the keyring.
-        std::thread::spawn(move || tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime").block_on(fut)).join().expect("keyring thread")
-    } else {
-        crate::rt::rt().block_on(fut)
-    }
+    // Always a runtime of its own: every worker of the shared one may be waiting for this very answer, and with none left
+    // to look after its connections and timers it would never come.
+    let run = move || tokio::runtime::Builder::new_current_thread().enable_all().build().expect("runtime").block_on(fut);
+    if tokio::runtime::Handle::try_current().is_ok() { std::thread::spawn(run).join().expect("keyring thread") } else { run() }
 }
 
 static GETTING: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -181,4 +179,26 @@ pub fn decrypt_secret(enc: &str) -> String {
     }
     let Some(key) = credentials() else { return String::new() };
     unb64(enc).and_then(|d| open(&key, &d)).and_then(|p| String::from_utf8(p).ok()).unwrap_or_default()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn an_answer_comes_while_every_worker_waits() {
+        let (tx, rx) = std::sync::mpsc::channel::<()>();
+        let rx = std::sync::Arc::new(Mutex::new(rx));
+        for _ in 0..8 {
+            let rx = rx.clone();
+            crate::rt::rt().spawn(async move { let _ = rx.lock().unwrap_or_else(|e| e.into_inner()).recv(); });
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        let (done, answer) = std::sync::mpsc::channel();
+        std::thread::spawn(move || done.send(block(async { tokio::time::sleep(Duration::from_millis(100)).await; 1u8 })));
+        let got = answer.recv_timeout(Duration::from_secs(5));
+        drop(tx);
+        assert_eq!(got, Ok(1));
+    }
 }

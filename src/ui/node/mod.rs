@@ -717,9 +717,9 @@ fn wol_dialog(win: &Window, initial: Option<Wol>, on_save: impl Fn(Option<Wol>) 
     let mac = adw::EntryRow::builder().title(t("MAC address")).text(&init.mac).build();
     let bc = adw::EntryRow::builder().title(t("Broadcast address")).text(&init.broadcast).build();
     let port = adw::EntryRow::builder().title(t("Port")).text(init.port.to_string()).input_purpose(gtk::InputPurpose::Digits).build();
-    list.append(&mac);
-    list.append(&bc);
-    list.append(&port);
+    crate::ui::widgets::append_field(&list, &mac);
+    crate::ui::widgets::append_field(&list, &bc);
+    crate::ui::widgets::append_field(&list, &port);
     let mac_hint = widgets::text(t("The node's network card, as shown by ip link on the node"), &["caption", "muted"]);
     b.append(&list);
     b.append(&mac_hint);

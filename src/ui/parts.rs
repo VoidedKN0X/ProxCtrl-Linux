@@ -224,7 +224,7 @@ pub fn typed_confirm(win: &Window, title: &str, body: &str, expected: &str, conf
         entry.set_input_purpose(gtk::InputPurpose::Digits);
     }
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
-    list.append(&entry);
+    crate::ui::widgets::append_field(&list, &entry);
     b.append(&list);
     d.set_extra_child(Some(&b));
     d.add_responses(&[("cancel", t("Cancel")), ("ok", confirm_label)]);
@@ -364,7 +364,7 @@ pub fn connection_banner(win: &Window) -> gtk::Box {
             icon.set_valign(gtk::Align::Start);
             row.append(&icon);
             let texts = gtk::Box::new(gtk::Orientation::Vertical, 2);
-            texts.append(&gtk::Label::builder().label(t("Connection problem")).xalign(0.0).css_classes(["heading"]).build());
+            texts.append(&gtk::Label::builder().label(t("Connection problem")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
             texts.append(&gtk::Label::builder().label(crate::ui::util::error_message(&error, &server.host(), Some(server.auth))).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).build());
             texts.set_hexpand(true);
             row.append(&texts);

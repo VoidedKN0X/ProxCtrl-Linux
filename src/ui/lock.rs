@@ -768,17 +768,7 @@ pub fn pin_request(win: &Window, req: Request, done: impl Fn() + 'static) {
                             // Secrets go back to keyring-only encryption, then every lock key is forgotten.
                             busy.set(true);
                             let off = rt::run(async move {
-                                tokio::task::spawn_blocking(move || {
-                                    servers::unseal_all()?;
-                                    let off = lock::disable_since(at);
-                                    if !off {
-                                        // Still on: sealed with the PIN again, as before.
-                                        let _ = servers::reseal_all();
-                                    }
-                                    anyhow::Ok(off)
-                                })
-                                .await
-                                .unwrap_or(Ok(false))
+                                tokio::task::spawn_blocking(move || servers::without_lock(|| lock::disable_since(at))).await.unwrap_or(Ok(false))
                             })
                             .await;
                             busy.set(false);

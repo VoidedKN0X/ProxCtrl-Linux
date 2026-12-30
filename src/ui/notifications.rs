@@ -124,7 +124,7 @@ fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
                 None => w.toast(t("Enter the address of your ntfy server, like https://ntfy.example.com")),
             });
         }
-        push.add(&entry);
+        push.add_field(&entry);
         let state = notify::push_state();
         let note = if s.push_server.is_empty() {
             Some(t("Enter your ntfy server above. ProxCtrl listens on its own topic there, so nothing goes through any other service."))
@@ -159,7 +159,7 @@ fn fill(win: &Window, body: &gtk::Box, rebuild: &Rc<dyn Fn()>) {
             b.set_margin_end(12);
             b.set_margin_top(10);
             b.set_margin_bottom(10);
-            b.append(&gtk::Label::builder().label(t("Set up Proxmox")).xalign(0.0).css_classes(["heading"]).build());
+            b.append(&gtk::Label::builder().label(t("Set up Proxmox")).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
             b.append(&widgets::text(t("Run these commands in your node's shell (as root) to send backup failures, updates, fencing, replication and system mail (ZFS and SMART) to ProxCtrl. The last command sends a test notification. The README explains each step."), &["caption", "muted"]));
             let cmd = gtk::Label::builder().label(&commands).xalign(0.0).selectable(true).css_classes(["log", "push-commands"]).build();
             let sc = gtk::ScrolledWindow::builder().vscrollbar_policy(gtk::PolicyType::Never).child(&cmd).build();

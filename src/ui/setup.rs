@@ -169,8 +169,8 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
     let addr = entry(t("Address"), existing.as_ref().map(|s| s.url.as_str()).unwrap_or(""));
     addr.set_input_purpose(gtk::InputPurpose::Url);
     let name = entry(t("Name (optional)"), existing.as_ref().map(|s| s.name.as_str()).unwrap_or(""));
-    fields.add(&addr);
-    fields.add(&name);
+    fields.add_field(&addr);
+    fields.add_field(&name);
     form_box.append(&fields.root);
 
     let method_label = widgets::label(t("Sign in with"));
@@ -198,8 +198,8 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
     let token_group = Group::new(None);
     let token_id = entry(t("Token ID"), existing.as_ref().map(|s| s.token_id.as_str()).unwrap_or(""));
     let token_secret = adw::PasswordEntryRow::builder().title(t("Token secret")).build();
-    token_group.add(&token_id);
-    token_group.add(&token_secret);
+    token_group.add_field(&token_id);
+    token_group.add_field(&token_secret);
     form_box.append(&token_group.root);
 
     let pw_group = Group::new(None);
@@ -208,9 +208,9 @@ fn form(win: &Window, existing: Option<Server>, first: bool) -> gtk::ScrolledWin
     realm_row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
     realm_row.set_activatable(true);
     let password = adw::PasswordEntryRow::builder().title(t("Password")).build();
-    pw_group.add(&user);
+    pw_group.add_field(&user);
     pw_group.add(&realm_row);
-    pw_group.add(&password);
+    pw_group.add_field(&password);
     form_box.append(&pw_group.root);
 
     let error = widgets::text("", &["error-text"]);
@@ -786,7 +786,7 @@ fn tfa_dialog(win: &Window, on: impl Fn(String, Rc<TfaDialog>) + 'static) {
     let verify = gtk::Button::builder().label(t("Verify")).css_classes(["cta"]).sensitive(false).build();
     b.append(&verify);
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&widgets::sheet_bar(t("Two-factor code")));
     tv.set_content(Some(&b));
     d.set_child(Some(&tv));
     let td = Rc::new(TfaDialog { d: d.clone(), entry: entry.clone(), err, verify: verify.clone(), busy: Cell::new(false), recovery: Cell::new(false) });

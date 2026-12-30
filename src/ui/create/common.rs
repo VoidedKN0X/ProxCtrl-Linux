@@ -185,7 +185,7 @@ fn list_box() -> gtk::ListBox {
 
 /// A small heading inside a step.
 pub fn wlabel(parent: &gtk::Box, text: &str) {
-    parent.append(&gtk::Label::builder().label(text).xalign(0.0).css_classes(["heading"]).margin_start(22).margin_end(16).margin_top(14).margin_bottom(4).build());
+    parent.append(&gtk::Label::builder().label(text).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).margin_start(22).margin_end(16).margin_top(14).margin_bottom(4).build());
 }
 
 /// A short explanation inside a step.
@@ -214,7 +214,7 @@ pub fn field(parent: &gtk::Box, label: &str, value: &str, kind: Kind, hint_text:
     if let Kind::Digits(_) = kind {
         row.set_input_purpose(gtk::InputPurpose::Digits);
     }
-    l.append(&row);
+    crate::ui::widgets::append_field(&l, &row);
     parent.append(&l);
     let h = hint(parent, hint_text.unwrap_or(""), false);
     h.set_visible(hint_text.is_some());
@@ -242,7 +242,7 @@ pub fn field(parent: &gtk::Box, label: &str, value: &str, kind: Kind, hint_text:
 
 /// A multi-line text field (SSH keys).
 pub fn text_area(parent: &gtk::Box, label: &str, value: &str, hint_text: &str, on: impl Fn(&str) + 'static) -> gtk::TextView {
-    parent.append(&gtk::Label::builder().label(label).xalign(0.0).css_classes(["caption-heading"]).margin_start(22).margin_top(8).build());
+    parent.append(&gtk::Label::builder().label(label).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption-heading"]).margin_start(22).margin_top(8).build());
     let tv = gtk::TextView::builder().wrap_mode(gtk::WrapMode::WordChar).top_margin(10).bottom_margin(10).left_margin(12).right_margin(12).monospace(true).build();
     tv.buffer().set_text(value);
     crate::ui::widgets::follows_cursor(&tv);

@@ -71,7 +71,7 @@ impl Uploader {
         root.append(&l);
         let g = Group::new(None).with_footer(t("Must end in .iso or .img"));
         let name = adw::EntryRow::builder().title(t("File name on the server")).text(&fname).build();
-        g.add(&name);
+        g.add_field(&name);
         root.append(&g.root);
         let status = gtk::Box::new(gtk::Orientation::Vertical, 4);
         status.set_margin_start(22);

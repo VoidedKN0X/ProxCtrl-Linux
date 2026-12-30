@@ -218,7 +218,7 @@ pub fn open(win: &Window, target: Target, title: &str) {
         .top_margin(8)
         .bottom_margin(8)
         .build();
-    let text_empty = gtk::Label::builder().label(t("There's no text on the terminal yet.")).vexpand(true).css_classes(["dim-label"]).build();
+    let text_empty = gtk::Label::builder().label(t("There's no text on the terminal yet.")).vexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).css_classes(["dim-label"]).build();
     let overlay = gtk::Overlay::new();
     overlay.set_child(Some(&stack));
     overlay.add_overlay(&text_panel);

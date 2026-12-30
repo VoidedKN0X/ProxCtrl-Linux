@@ -430,13 +430,13 @@ fn ask(win: &Window, title: &str, first: Field, second: Option<Field>, on: impl 
     let entry = |field: Field| {
         let e = adw::EntryRow::builder().title(field.label()).build();
         e.set_input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE);
-        list.append(&e);
+        crate::ui::widgets::append_field(&list, &e);
         e
     };
     let a = entry(first);
     let b = second.map(|s| (s, entry(s)));
     let comment = adw::EntryRow::builder().title(t("Comment")).build();
-    list.append(&comment);
+    crate::ui::widgets::append_field(&list, &comment);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 8);
     col.append(&list);
     let hints: Vec<&str> = [Some(first), second].into_iter().flatten().map(Field::hint).collect();

@@ -8,6 +8,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashSet};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -200,9 +201,34 @@ pub fn is_read_only(id: &str) -> bool {
     f.servers.iter().any(|s| s.id == id && s.read_only)
 }
 
-/// Whether secrets are sealed with the app lock when saved: lock on, background checks off.
+/// Whether secrets are sealed with the app lock when saved: lock on, background checks off. (Whoever writes them goes
+/// by [seal_now].)
 pub fn seal_policy() -> bool {
     lock::enabled() && !prefs::read().background_checks
+}
+
+/// The app lock is being turned off: nothing may be sealed with it any more, as its key goes in a moment.
+static LEAVING: AtomicBool = AtomicBool::new(false);
+
+/// [LEAVING] for as long as this lives.
+struct Leaving;
+
+impl Leaving {
+    fn new() -> Leaving {
+        LEAVING.store(true, SeqCst);
+        Leaving
+    }
+}
+
+impl Drop for Leaving {
+    fn drop(&mut self) {
+        LEAVING.store(false, SeqCst);
+    }
+}
+
+/// Whether secrets written now are sealed. Asked under [FILE_LOCK], or it can be out of date when they are written.
+fn seal_now() -> bool {
+    !LEAVING.load(SeqCst) && seal_policy()
 }
 
 fn enc(plain: &str, seal: bool) -> anyhow::Result<String> {
@@ -362,7 +388,7 @@ pub fn add(mut server: Server, secrets: &Secrets) -> anyhow::Result<Server> {
     {
         let _g = FILE_LOCK.lock();
         let mut f = read_file();
-        let seal = seal_policy();
+        let seal = seal_now();
         if seal && !lock::is_open() {
             return Err(Locked.into());
         }
@@ -404,7 +430,7 @@ pub fn save_secrets(of: &Server, s: &Secrets) {
     if f.secrets.get(id).map(|st| dec(&st.password)).is_some_and(|p| !p.is_empty() && p != s.password) {
         return;
     }
-    let seal = seal_policy();
+    let seal = seal_now();
     if seal && !lock::is_open() {
         return;
     }
@@ -449,21 +475,32 @@ fn same_login(a: &Server, b: &Server) -> bool {
 /// Stores every server's secrets again, sealed with the app lock or not, as [seal_policy] says. Only
 /// while unlocked (or nothing is sealed), so every secret can be read first.
 pub fn reseal_all() -> anyhow::Result<()> {
-    reseal(seal_policy())
+    reseal(seal_now)
 }
 
-/// Like [reseal_all] but never sealing (turning the lock off).
-pub fn unseal_all() -> anyhow::Result<()> {
-    reseal(false)
+/// Turns the app lock off with `off` (true: it is off), after storing every secret without it. Whoever writes a secret
+/// meanwhile, on any thread, does it without the lock too. Still on: they are sealed again, as before.
+pub fn without_lock(off: impl FnOnce() -> bool) -> anyhow::Result<bool> {
+    let leaving = Leaving::new();
+    reseal(|| false)?;
+    let off = off();
+    drop(leaving);
+    if !off {
+        let _ = reseal_all();
+    }
+    Ok(off)
 }
 
-fn reseal(seal: bool) -> anyhow::Result<()> {
-    let _g = FILE_LOCK.lock();
-    let mut f = read_file();
+/// `seal`: asked once it is this one's turn, so the last change of the settings counts.
+fn reseal(seal: fn() -> bool) -> anyhow::Result<()> {
     // What the keyring can't open now reads as empty: never written back like that, nor taken for unsealed.
+    // (Asked before the file's turn is taken: nobody else waits for the keyring's question then.)
     if keys::find(keys::CREDENTIALS, false).is_err() {
         anyhow::bail!("{}", t("Couldn't open the keyring to keep your logins safe."));
     }
+    let _g = FILE_LOCK.lock();
+    let seal = seal();
+    let mut f = read_file();
     if lock::enabled() && !lock::is_open() && has_sealed(&f) {
         return Err(Locked.into());
     }
@@ -511,6 +548,58 @@ mod tests {
         lock::open_with([5; 32]);
         assert_eq!(sealed_again(&other, false).unwrap(), other);
         assert_eq!(sealed_again("", true).unwrap(), "");
+    }
+
+    /// A ticket renewed while the lock is being turned off isn't sealed with the key that goes in the next moment.
+    #[test]
+    fn a_ticket_renewed_while_the_lock_goes_off_stays_readable() {
+        use super::*;
+        let _one = lock::ONE.lock().unwrap_or_else(|e| e.into_inner());
+        keys::remember(keys::CREDENTIALS, [3; 32]);
+        let me = Server { id: "1".into(), url: "https://pve.example.org:8006".into(), auth: AuthMethod::Ticket, username: "alice@pam".into(), ..Default::default() };
+        let login = |ticket: &str| Secrets { password: "made-up".into(), ticket: ticket.into(), csrf: "c".into(), ..Default::default() };
+        let sealed = || read_file().secrets.values().map(|s| [&s.password, &s.ticket].iter().filter(|e| lock::is_sealed(&keys::decrypt_secret(e))).count()).sum::<usize>();
+        let ticket = || read_file().secrets.get("1").map(|s| (dec(&s.password), dec(&s.ticket))).unwrap();
+        lock::on_with([5; 32]);
+        add(me.clone(), &login("first")).unwrap();
+        assert_eq!(sealed(), 2);
+
+        // It stays on: sealed again, with what came meanwhile.
+        let r = without_lock(|| {
+            assert_eq!(sealed(), 0);
+            save_secrets(&me, &login("second"));
+            reseal_all().unwrap();
+            // Only what is written goes by it: a locked app doesn't use the logins meanwhile.
+            assert!(sealed() == 0 && seal_policy());
+            false
+        });
+        assert!(!r.unwrap() && sealed() == 2 && ticket() == ("made-up".into(), "second".into()));
+
+        // It breaks off: the next change of the settings (or unlock) seals them.
+        let _ = std::panic::catch_unwind(|| without_lock(|| panic!("a test's own")));
+        assert!(sealed() == 0 && seal_now());
+        reseal_all().unwrap();
+        assert_eq!(sealed(), 2);
+
+        // It goes off, while another thread saves one ticket after the other.
+        let stop = AtomicBool::new(false);
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                while !stop.load(SeqCst) {
+                    save_secrets(&me, &login("third"));
+                }
+            });
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            let r = without_lock(|| {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                lock::off_now()
+            });
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            stop.store(true, SeqCst);
+            assert!(r.unwrap());
+        });
+        assert!(sealed() == 0 && ticket() == ("made-up".into(), "third".into()));
+        remove("1").unwrap();
     }
 
     #[test]

@@ -240,15 +240,15 @@ impl Screen {
         let b = gtk::Box::new(gtk::Orientation::Vertical, 6);
         let l = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
         let name = adw::EntryRow::builder().title(t("Name")).text(&suggested).build();
-        l.append(&name);
+        crate::ui::widgets::append_field(&l, &name);
         b.append(&l);
         let hint = widgets::text(t("Starts with a letter; then letters, digits and _ only; 2 to 40 characters"), &["caption", "muted"]);
         b.append(&hint);
         let dl = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
         let desc = adw::EntryRow::builder().title(t("Description (optional)")).build();
-        dl.append(&desc);
+        crate::ui::widgets::append_field(&dl, &desc);
         b.append(&dl);
-        let ram = adw::SwitchRow::builder().title(t("Include RAM")).subtitle(t("Also saves what's in memory, so rolling back resumes the VM exactly where it was. Takes longer and uses more space.")).subtitle_lines(4).build();
+        let ram = adw::SwitchRow::builder().title(t("Include RAM")).subtitle(t("Also saves what's in memory, so rolling back resumes the VM exactly where it was. Takes longer and uses more space.")).subtitle_lines(0).build();
         if is_vm && running {
             let rl = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
             rl.append(&ram);

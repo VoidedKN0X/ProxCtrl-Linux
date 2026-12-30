@@ -382,7 +382,7 @@ impl Tab {
         sum.add_css_class("guest-summary");
         sum.append(&gtk::Label::builder().label(f("{a0} containers  ·  {a1} VMs  ·  {a2} running", &[("a0", &lxc), ("a1", &vms), ("a2", &running)])).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).hexpand(true).css_classes(["caption", "muted"]).build());
         if shown.len() != st.guests.len() {
-            sum.append(&gtk::Label::builder().label(f("{a0} of {a1} shown", &[("a0", &shown.len()), ("a1", &st.guests.len())])).css_classes(["caption", "accent-text"]).build());
+            sum.append(&gtk::Label::builder().label(f("{a0} of {a1} shown", &[("a0", &shown.len()), ("a1", &st.guests.len())])).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["caption", "accent-text"]).build());
         }
         self.list.append(&gtk::ListBoxRow::builder().child(&sum).activatable(false).selectable(false).build());
         if p.guest_compact {
@@ -572,7 +572,7 @@ impl Tab {
         fill();
         let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(600).child(&body).build();
         let tv = adw::ToolbarView::new();
-        tv.add_top_bar(&adw::HeaderBar::new());
+        tv.add_top_bar(&crate::ui::widgets::sheet_bar(&d.title()));
         tv.set_content(Some(&sc));
         d.set_child(Some(&tv));
         d.present(Some(self.win.widget()));

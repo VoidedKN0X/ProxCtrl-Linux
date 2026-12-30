@@ -85,6 +85,7 @@ fn tab_bar(stack: &adw::ViewStack, tabs: &[(&'static str, &'static str, &'static
             st.set_visible_child_name(n);
         });
         bar.append(&b);
+        super::widgets::tab_fits(&bar, &label);
         parts.push((name, b, img, label));
     }
     let update = move |st: &adw::ViewStack| {

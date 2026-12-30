@@ -554,7 +554,9 @@ fn stat_card(label: &str) -> StatCard {
     let c = gtk::Box::new(gtk::Orientation::Vertical, 10);
     c.add_css_class("ctrl-card");
     c.set_hexpand(true);
-    c.append(&widgets::label(label));
+    let name = widgets::label(label);
+    widgets::word_whole(&name);
+    c.append(&name);
     let value = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["ov-readout"]).build();
     c.append(&value);
     let bar = parts::usage_bar(None, 101);

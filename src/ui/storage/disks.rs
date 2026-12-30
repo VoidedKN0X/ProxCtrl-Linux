@@ -156,7 +156,7 @@ fn smart_dialog(win: &Window, node: &str, disk: &DiskInfo) {
     body.append(&widgets::loading());
     let sc = gtk::ScrolledWindow::builder().child(&body).vexpand(true).build();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&crate::ui::widgets::sheet_bar(&d.title()));
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     d.present(Some(win.widget()));
@@ -182,7 +182,7 @@ fn mono(text: &str, css: &[&str]) -> gtk::Label {
 
 fn fill_smart(body: &gtk::Box, disk: &DiskInfo, s: SmartInfo) {
     let health = if !s.health.is_empty() { s.health.clone() } else if !disk.health.is_empty() { disk.health.clone() } else { "?".into() };
-    body.append(&gtk::Label::builder().label(f("Health {a0}", &[("a0", &health)])).xalign(0.0).css_classes(["heading"]).build());
+    body.append(&gtk::Label::builder().label(f("Health {a0}", &[("a0", &health)])).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["heading"]).build());
     if let Some(w) = disk.wearout_percent() {
         body.append(&widgets::text(&f("Wearout {a0}%", &[("a0", &w)]), &[]));
     }

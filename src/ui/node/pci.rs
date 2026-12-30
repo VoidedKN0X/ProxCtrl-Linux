@@ -48,7 +48,7 @@ fn guest_label(vmid: i64, name: &str) -> String {
 }
 
 fn guest_row(win: &Window, node: &str, kind: GuestType, vmid: i64, title: &str, subtitle: &str, accent: bool) -> adw::ActionRow {
-    let r = adw::ActionRow::builder().title(glib::markup_escape_text(title)).subtitle(glib::markup_escape_text(subtitle)).subtitle_lines(4).activatable(true).build();
+    let r = adw::ActionRow::builder().title(glib::markup_escape_text(title)).subtitle(glib::markup_escape_text(subtitle)).subtitle_lines(crate::ui::widgets::lines(4)).activatable(true).build();
     if accent {
         r.add_css_class("accent-title");
     }

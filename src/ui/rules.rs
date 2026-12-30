@@ -172,7 +172,7 @@ impl Rules {
         let comment = adw::EntryRow::builder().title(t("Comment")).text(&dr.comment).build();
         let on = adw::SwitchRow::builder().title(t("Rule is on")).active(dr.enabled).build();
         for w in [&mac, &proto, &dport, &sport, &source, &dest, &iface, &comment] {
-            list.append(w);
+            crate::ui::widgets::append_field(&list, w);
         }
         list.append(&on);
         b.append(&list);

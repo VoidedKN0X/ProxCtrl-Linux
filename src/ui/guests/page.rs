@@ -378,7 +378,9 @@ impl Page {
                 let b = gtk::Button::builder().css_classes(["power-button"]).sensitive(allowed && a.applies_to(g, run_state.as_deref())).build();
                 let bx = gtk::Box::new(gtk::Orientation::Vertical, 2);
                 bx.append(&gtk::Image::from_icon_name(rows::action_icon(a)));
-                bx.append(&gtk::Label::builder().label(rows::action_label(a)).css_classes(["caption"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).justify(gtk::Justification::Center).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).build());
+                let name = gtk::Label::builder().label(rows::action_label(a)).css_classes(["caption"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).justify(gtk::Justification::Center).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).build();
+                widgets::word_whole(&name);
+                bx.append(&name);
                 b.set_child(Some(&bx));
                 let m = self.clone();
                 b.connect_clicked(move |_| m.power(a));

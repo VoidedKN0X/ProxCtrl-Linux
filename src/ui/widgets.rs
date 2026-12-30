@@ -46,6 +46,12 @@ pub fn page_with_title(title: &str, content: &impl IsA<gtk::Widget>) -> (adw::Na
     (adw::NavigationPage::builder().title(if title.is_empty() { "ProxCtrl" } else { title }).child(&tv).build(), header, title_l)
 }
 
+/// The top bar of a sheet. A title that doesn't fit on one line (large text, a long name) wraps instead of being cut off.
+pub fn sheet_bar(title: &str) -> adw::HeaderBar {
+    let l = gtk::Label::builder().label(title).max_width_chars(40).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).justify(gtk::Justification::Center).css_classes(["title"]).valign(gtk::Align::Center).build();
+    adw::HeaderBar::builder().title_widget(&super::title_slot::Slot::around(&l)).build()
+}
+
 /// The title of a top bar: up to three lines at large text, two else, then "…". A word that alone is wider than the room
 /// the buttons leave gets smaller letters first, and breaks only when they'd be too small. `bar`: what stands in the bar.
 pub fn title_fits(title: &gtk::Label, bar: &adw::HeaderBar) {
@@ -112,7 +118,7 @@ pub fn back_bar(title: &str) -> (adw::HeaderBar, gtk::Label) {
     let back = gtk::Button::builder().icon_name("go-previous-symbolic").tooltip_text(t("Back")).css_classes(["square-button"]).valign(gtk::Align::Center).action_name("navigation.pop").build();
     header.pack_start(&back);
     let dpi = gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304);
-    let title_l = gtk::Label::builder().label(title).xalign(0.0).max_width_chars(26 * 98304 / dpi).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(if dpi > 98304 { 3 } else { 2 }).ellipsize(gtk::pango::EllipsizeMode::End).valign(gtk::Align::Center).css_classes(["back-title"]).build();
+    let title_l = gtk::Label::builder().label(title).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(if dpi > 98304 { 3 } else { 2 }).ellipsize(gtk::pango::EllipsizeMode::End).valign(gtk::Align::Center).css_classes(["back-title"]).build();
     title_l.set_visible(!title.is_empty());
     header.pack_start(&super::title_slot::Slot::around(&title_l));
     title_fits(&title_l, &header);
@@ -240,6 +246,10 @@ impl Group {
     pub fn add(&self, w: &impl IsA<gtk::Widget>) {
         self.list.append(w);
     }
+    /// Adds a field; its long name stands above it at large text.
+    pub fn add_field(&self, e: &impl IsA<adw::EntryRow>) {
+        append_field(&self.list, e);
+    }
     pub fn clear(&self) {
         let_go(&self.list);
         while let Some(c) = self.list.first_child() {
@@ -298,6 +308,13 @@ pub fn button_row(title: &str, subtitle: Option<&str>, icon: Option<&str>, on: i
 /// A row with a value on the right (details tables).
 pub fn value_row(title: &str, value: &str) -> adw::ActionRow {
     let r = adw::ActionRow::builder().title(glib::markup_escape_text(title)).build();
+    if large_text() {
+        // Side by side both would break in the middle of words: the value stands below its name.
+        r.set_subtitle(&glib::markup_escape_text(value));
+        r.set_subtitle_lines(0);
+        r.set_subtitle_selectable(true);
+        return r;
+    }
     let v = gtk::Label::builder().label(value).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).selectable(true).css_classes(["dim-label"]).build();
     v.set_max_width_chars(28);
     r.add_suffix(&v);
@@ -405,7 +422,7 @@ pub fn choose<T: Clone + PartialEq + 'static>(win: &Window, title: &str, body: O
     body_box.append(&list);
     let sc = gtk::ScrolledWindow::builder().hscrollbar_policy(gtk::PolicyType::Never).propagate_natural_height(true).max_content_height(560).child(&body_box).build();
     let tv = adw::ToolbarView::new();
-    tv.add_top_bar(&adw::HeaderBar::new());
+    tv.add_top_bar(&sheet_bar(title));
     tv.set_content(Some(&sc));
     d.set_child(Some(&tv));
     d.present(Some(win.widget()));
@@ -774,4 +791,115 @@ fn line_in_sight(v: &gtk::TextView, page: &gtk::ScrolledWindow) {
         return;
     };
     a.set_value(a.value() + by);
+}
+
+/// At large text, a long name of a field stands above it in `list`, with as many lines as it needs. It is the row's
+/// header, not a row of its own: the Tab key stops at a row that takes no focus, and the field couldn't be reached.
+fn name_above(list: &gtk::ListBox, e: &adw::EntryRow) {
+    const NAMED: &str = "field ";
+    e.set_widget_name(&format!("{NAMED}{}", e.title()));
+    list.set_header_func(|row, _| {
+        let name = row.widget_name();
+        let (Some(name), None) = (name.strip_prefix(NAMED), row.header()) else { return };
+        let l = text(name, &["dim-label"]);
+        l.set_use_markup(row.downcast_ref::<adw::EntryRow>().is_some_and(|e| e.uses_markup()));
+        l.set_margin_top(10);
+        l.set_margin_start(12);
+        l.set_margin_end(12);
+        row.set_header(Some(&l));
+    });
+    e.upcast_ref::<gtk::ListBoxRow>().update_property(&[gtk::accessible::Property::Label(&e.title())]);
+    if let Some(typed) = e.delegate().and_downcast::<gtk::Text>() {
+        typed.update_property(&[gtk::accessible::Property::Label(&e.title())]);
+    }
+    e.set_title("");
+}
+
+/// The name of a field gets smaller letters when it is wider than the field.
+pub fn name_fits(e: &impl IsA<adw::EntryRow>) {
+    fn names(w: &gtk::Widget, title: &str, found: &mut Vec<gtk::Label>) {
+        let mut c = w.first_child();
+        while let Some(ch) = c {
+            match ch.downcast_ref::<gtk::Label>() {
+                Some(l) if l.text() == title => found.push(l.clone()),
+                _ => names(&ch, title, found),
+            }
+            c = ch.next_sibling();
+        }
+    }
+    let mut found = vec![];
+    let e: &adw::EntryRow = e.as_ref();
+    names(e.upcast_ref(), &e.title(), &mut found);
+    for l in found {
+        crate::ui::fit::when_sized(&l, |l, _| {
+            let l = l.clone();
+            glib::idle_add_local_once(move || {
+                // (The pencil stands in the same box: the typed text has the room beside it, and so has the name.)
+                let text = l.parent().and_then(|p| std::iter::successors(p.first_child(), |c| c.next_sibling()).find(|c| c.is::<gtk::Text>()));
+                let room = text.or(l.parent()).map_or(0, |w| w.width());
+                l.set_attributes(None);
+                l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+                let whole = l.measure(gtk::Orientation::Horizontal, -1).1;
+                l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+                if room > 0 && whole > room {
+                    let small = gtk::pango::AttrList::new();
+                    small.insert(gtk::pango::AttrFloat::new_scale(f64::max(room as f64 / whole as f64 * 0.97, 0.65)));
+                    l.set_attributes(Some(&small));
+                }
+            });
+        });
+    }
+}
+
+/// Puts a field in `list`. At large text its long name stands above it; else it fits in the field, in smaller letters if
+/// need be.
+pub fn append_field(list: &gtk::ListBox, e: &impl IsA<adw::EntryRow>) {
+    if large_text() && e.as_ref().title().chars().count() > 14 {
+        name_above(list, e.as_ref());
+    } else {
+        name_fits(e);
+    }
+    list.append(e.as_ref());
+}
+
+/// Smaller letters when the widest word of `l` is wider than `room`.
+pub fn word_fits(l: &gtk::Label, room: i32) {
+    l.set_attributes(None);
+    l.set_wrap_mode(gtk::pango::WrapMode::Word);
+    let mut scale = 1.0;
+    for _ in 0..3 {
+        let word = l.measure(gtk::Orientation::Horizontal, -1).0;
+        if word <= room || room <= 0 {
+            break;
+        }
+        scale = f64::max(scale * room as f64 / word as f64 * 0.98, 0.65);
+        let small = gtk::pango::AttrList::new();
+        small.insert(gtk::pango::AttrFloat::new_scale(scale));
+        l.set_attributes(Some(&small));
+    }
+    l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+}
+
+/// [word_fits] in the width the label has on the page (it fills its row or tile).
+pub fn word_whole(l: &gtk::Label) {
+    crate::ui::fit::when_sized(l, |l, _| {
+        let l = l.clone();
+        glib::idle_add_local_once(move || {
+            word_fits(&l, l.width());
+            l.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        });
+    });
+}
+
+/// The name in the tab bar's pill: smaller letters when the bar, with the icons beside it, would be wider than the window.
+pub fn tab_fits(bar: &gtk::Box, name: &gtk::Label) {
+    let bar = bar.downgrade();
+    crate::ui::fit::when_sized(name, move |l, width| {
+        let Some(bar) = bar.upgrade() else { return };
+        l.set_attributes(None);
+        l.set_ellipsize(gtk::pango::EllipsizeMode::None);
+        let wide = |w: &gtk::Widget| w.measure(gtk::Orientation::Horizontal, -1).0;
+        word_fits(l, width - 52 - (wide(bar.upcast_ref()) - wide(l.upcast_ref())));
+        l.set_ellipsize(gtk::pango::EllipsizeMode::End);
+    });
 }

@@ -212,8 +212,8 @@ impl Screen {
         let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
         let reference = adw::EntryRow::builder().title(t("Image")).input_purpose(gtk::InputPurpose::Url).build();
         let filename = adw::EntryRow::builder().title(t("File name (optional)")).build();
-        list.append(&reference);
-        list.append(&filename);
+        crate::ui::widgets::append_field(&list, &reference);
+        crate::ui::widgets::append_field(&list, &filename);
         b.append(&list);
         let hint = widgets::text(t("Registry, name and tag, like docker.io/library/debian:13. The tag is required."), &["caption", "muted"]);
         b.append(&hint);

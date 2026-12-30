@@ -187,6 +187,20 @@ pub fn open_with(key: [u8; 32]) {
     *VAULT_KEY.lock().unwrap() = Some(key);
 }
 
+/// For tests: the lock on (its file too) and open, without the keyring; and off again, the way [turn_off] leaves it.
+#[cfg(test)]
+pub fn on_with(key: [u8; 32]) {
+    assert!(FILE.by_pin(|now| (now.pin_salt, now.pin_wrapped, now.pin_length) = ("c2FsdA==".into(), "a2V5".into(), 6)));
+    open_with(key);
+}
+
+#[cfg(test)]
+pub fn off_now() -> bool {
+    let off = FILE.turn_off();
+    *VAULT_KEY.lock().unwrap() = None;
+    off
+}
+
 fn derive_kek(pin: &str, salt: &[u8]) -> Option<[u8; 32]> {
     let pepper = keys::get(keys::LOCK_PEPPER, true)?;
     let mut stretched = [0u8; 32];

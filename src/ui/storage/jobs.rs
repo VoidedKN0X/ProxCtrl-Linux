@@ -300,8 +300,8 @@ impl Screen {
         let schedule = adw::EntryRow::builder().title(t("Schedule")).text(&start.schedule).build();
         schedule.set_max_length(128);
         g.add(&enabled);
-        g.add(&comment);
-        g.add(&schedule);
+        g.add_field(&comment);
+        g.add_field(&schedule);
         body.append(&g.root);
         let hint = widgets::text(t("As in Proxmox: 21:00 (daily), sat 03:00, mon..fri 02:30, */6:00 (every six hours)"), &["caption", "muted"]);
         hint.set_margin_start(22);
@@ -410,12 +410,21 @@ impl Screen {
         }
         validate();
         let sc = gtk::ScrolledWindow::builder().child(&body).hscrollbar_policy(gtk::PolicyType::Never).vexpand(true).build();
-        let header = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
         let cancel = gtk::Button::builder().label(t("Cancel")).build();
-        header.pack_start(&cancel);
-        header.pack_end(&save_btn);
         let tv = adw::ToolbarView::new();
-        tv.add_top_bar(&header);
+        if widgets::large_text() {
+            // Both buttons and the title are wider than the phone: the cross closes it, and "Save" stands below the title.
+            tv.add_top_bar(&widgets::sheet_bar(t("Edit backup job")));
+            save_btn.set_margin_start(12);
+            save_btn.set_margin_end(12);
+            save_btn.set_margin_bottom(8);
+            tv.add_top_bar(&save_btn);
+        } else {
+            let header = adw::HeaderBar::builder().show_end_title_buttons(false).show_start_title_buttons(false).build();
+            header.pack_start(&cancel);
+            header.pack_end(&save_btn);
+            tv.add_top_bar(&header);
+        }
         tv.set_content(Some(&sc));
         d.set_child(Some(&tv));
         {
