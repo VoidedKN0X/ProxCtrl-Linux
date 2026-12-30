@@ -34,7 +34,9 @@ pub fn open(win: &Window) {
     // As on Android: a square close button on the left, "PROFILE" in the middle.
     let header = adw::HeaderBar::builder().show_back_button(false).show_start_title_buttons(false).show_end_title_buttons(false).css_classes(["ctrl-backbar"]).build();
     header.pack_start(&gtk::Button::builder().icon_name("window-close-symbolic").tooltip_text(t("Back")).css_classes(["square-button"]).valign(gtk::Align::Center).action_name("navigation.pop").build());
-    header.set_title_widget(Some(&widgets::label(t("Profile"))));
+    let head = widgets::label(t("Profile"));
+    head.set_wrap(false);
+    header.set_title_widget(Some(&head));
     let tv = adw::ToolbarView::new();
     tv.add_top_bar(&header);
     tv.set_content(Some(&widgets::scroll(&holder)));

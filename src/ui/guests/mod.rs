@@ -225,7 +225,7 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
         let b = gtk::Button::builder().css_classes(["bulk-action"]).build();
         let bx = gtk::Box::new(gtk::Orientation::Vertical, 2);
         bx.append(&gtk::Image::from_icon_name(rows::action_icon(a)));
-        bx.append(&gtk::Label::builder().label(rows::action_label(a)).css_classes(["caption"]).ellipsize(gtk::pango::EllipsizeMode::End).build());
+        bx.append(&gtk::Label::builder().label(rows::action_label(a)).css_classes(["caption"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).justify(gtk::Justification::Center).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).build());
         b.set_child(Some(&bx));
         let m = me.clone();
         b.connect_clicked(move |_| m.bulk(a));

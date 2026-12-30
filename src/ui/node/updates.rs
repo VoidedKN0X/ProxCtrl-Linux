@@ -131,7 +131,7 @@ impl Screen {
                 for u in list {
                     let versions = if u.old_version.is_empty() { f("New: {a0}", &[("a0", &u.new_version)]) } else { f("{a0} → {a1}", &[("a0", &u.old_version), ("a1", &u.new_version)]) };
                     let meta = [u.title.clone(), u.origin.clone()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
-                    let r = adw::ActionRow::builder().title(glib::markup_escape_text(&u.name)).activatable(true).subtitle_lines(3).build();
+                    let r = adw::ActionRow::builder().title(glib::markup_escape_text(&u.name)).activatable(true).subtitle_lines(widgets::lines(3)).build();
                     r.add_css_class("mono-subtitle");
                     r.set_subtitle(&glib::markup_escape_text(&if meta.is_empty() { versions } else { format!("{versions}\n{meta}") }));
                     let (me, u2) = (self.clone(), u.clone());

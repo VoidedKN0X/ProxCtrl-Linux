@@ -141,7 +141,7 @@ fn storage_row(s: &StorageInfo, on: impl Fn() + 'static) -> gtk::ListBoxRow {
     } else {
         "unknown"
     }));
-    head.append(&gtk::Label::builder().label(&s.id).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).build());
+    head.append(&gtk::Label::builder().label(&s.id).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).build());
     let kind = [Some(s.kind.clone()).filter(|k| !k.is_empty()), if s.shared { Some(t("shared").to_string()) } else { None }].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     head.append(&gtk::Label::builder().label(&kind).css_classes(["caption", "muted"]).build());
     let show_usage = s.active && s.total > 0;

@@ -125,7 +125,7 @@ fn disk_row(win: &Window, node: &str, d: DiskInfo) -> adw::ActionRow {
         sub.push_str(&f("Used by {a0}", &[("a0", &d.used_by)]));
     }
     let r = widgets::row(&title, Some(&sub), None);
-    r.set_title_lines(2);
+    r.set_title_lines(3);
     let icon = gtk::Image::from_icon_name(match healthy {
         Some(true) => "object-select-symbolic",
         Some(false) => "dialog-error-symbolic",
@@ -234,10 +234,14 @@ fn render_zfs(d: ZfsDetail) -> gtk::Widget {
     state.add_suffix(&gtk::Label::builder().label(if d.state.is_empty() { "?" } else { &d.state }).css_classes(["caption-heading", if healthy { "accent-text" } else { "error-text" }]).build());
     g.add(&state);
     if !d.status.is_empty() {
-        g.add(&widgets::row(t("What's wrong"), Some(&d.status), None));
+        let r = widgets::row(t("What's wrong"), Some(&d.status), None);
+        r.set_subtitle_lines(0);
+        g.add(&r);
     }
     if !d.action.is_empty() {
-        g.add(&widgets::row(t("What to do"), Some(&d.action), None));
+        let r = widgets::row(t("What to do"), Some(&d.action), None);
+        r.set_subtitle_lines(0);
+        g.add(&r);
     }
     g.add(&widgets::row(t("Last scrub"), Some(if d.scan.is_empty() { t("No scrub has run yet") } else { &d.scan }), None));
     if !d.errors.is_empty() {

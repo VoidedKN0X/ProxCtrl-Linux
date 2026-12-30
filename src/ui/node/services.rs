@@ -121,7 +121,7 @@ impl Screen {
             t("Stopped")
         };
         let sub = [state.to_string(), s.description.clone()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
-        let r = adw::ActionRow::builder().title(glib::markup_escape_text(&s.service)).subtitle(glib::markup_escape_text(&sub)).subtitle_lines(2).build();
+        let r = adw::ActionRow::builder().title(glib::markup_escape_text(&s.service)).subtitle(glib::markup_escape_text(&sub)).subtitle_lines(widgets::lines(2)).build();
         if s.is_failed() {
             r.add_css_class("failed-row");
         }

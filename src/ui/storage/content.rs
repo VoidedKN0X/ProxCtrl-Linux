@@ -228,7 +228,7 @@ impl Screen {
         .join(" · ");
         let sub = [detail, item.notes.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
         let r = widgets::row(&item.name(), Some(&sub), Some(icon_for(&item.content)));
-        r.set_title_lines(2);
+        r.set_title_lines(0);
         if item.protected {
             let i = gtk::Image::from_icon_name("system-lock-screen-symbolic");
             i.set_tooltip_text(Some(t("Protected")));

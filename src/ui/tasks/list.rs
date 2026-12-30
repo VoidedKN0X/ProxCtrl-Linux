@@ -79,11 +79,11 @@ fn task_row(st: &Rc<State>, task: &ProxTask) -> gtk::ListBoxRow {
     b.append(&icon);
     let col = gtk::Box::new(gtk::Orientation::Vertical, 2);
     col.set_hexpand(true);
-    col.append(&gtk::Label::builder().label(describe(st, task)).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).build());
+    col.append(&gtk::Label::builder().label(describe(st, task)).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(widgets::lines(2)).ellipsize(gtk::pango::EllipsizeMode::End).build());
     let dur = desc::duration(task.duration(crate::fmt::now()));
     let when = if task.is_running() { f("running for {a0}", &[("a0", &dur)]) } else { dur };
     let detail = f("{a0} · {a1} · {a2}", &[("a0", &crate::fmt::relative(task.start)), ("a1", &when), ("a2", &task.full_user())]);
-    col.append(&gtk::Label::builder().label(detail).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
+    col.append(&gtk::Label::builder().label(detail).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
     if task.is_error() || task.has_warnings() {
         let l = gtk::Label::builder().label(&task.status).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption"]).build();
         l.add_css_class(if task.is_error() { "error-text" } else { "muted" });

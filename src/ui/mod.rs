@@ -9,6 +9,7 @@ pub mod room;
 pub mod unreadable;
 #[cfg(feature = "testhooks")]
 pub mod frametest;
+pub mod fit;
 pub mod flat;
 pub mod glow;
 pub mod blurbar;
@@ -27,6 +28,7 @@ pub mod settings;
 pub mod setup;
 pub mod storage;
 pub mod tasks;
+pub mod title_slot;
 pub mod touchtext;
 pub mod util;
 pub mod widgets;

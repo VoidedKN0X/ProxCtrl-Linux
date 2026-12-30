@@ -904,7 +904,7 @@ pub fn line_chart(times: Vec<i64>, series: Vec<Series>, format: impl Fn(f64) -> 
 pub fn sparkline(title: &str, series: Vec<Series>, format: impl Fn(f64) -> String, top: Option<f64>) -> gtk::Box {
     let root = gtk::Box::new(gtk::Orientation::Vertical, 4);
     let head = gtk::Box::new(gtk::Orientation::Horizontal, 4);
-    head.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
+    head.append(&gtk::Label::builder().label(title).xalign(0.0).hexpand(true).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(2).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
     // Two lines with their names and values don't fit beside the title at large text, and one row that is
     // too wide stretches every tab: they get a row of their own, which wraps.
     let keys = adw::WrapBox::builder().child_spacing(12).line_spacing(2).build();

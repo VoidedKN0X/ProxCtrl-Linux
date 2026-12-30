@@ -315,7 +315,7 @@ fn node_section(win: &Window, node: &NodeEntry, status: Option<&NodeStatus>, she
         label.add_css_class("error-text");
     }
     texts.append(&label);
-    texts.append(&gtk::Label::builder().label(&node.node).xalign(0.0).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ov-display"]).build());
+    texts.append(&gtk::Label::builder().label(&node.node).xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["ov-display"]).build());
     let version = gtk::Label::builder().xalign(0.0).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).css_classes(["data", "muted"]).build();
     texts.append(&version);
     head.append(&texts);
@@ -819,10 +819,10 @@ fn attention_card(v: &Rc<View>, items: Vec<Row>, server: &str) -> gtk::Box {
     let total = items.len();
     let shown = if v.expanded.get() { total } else { total.min(COLLAPSED_COUNT) };
     for item in items.into_iter().take(shown) {
-        let r = adw::ActionRow::builder().title(glib::markup_escape_text(&item.title)).title_lines(2).activatable(true).build();
+        let r = adw::ActionRow::builder().title(glib::markup_escape_text(&item.title)).title_lines(widgets::lines(3)).activatable(true).build();
         if let Some(d) = &item.detail {
             r.set_subtitle(&glib::markup_escape_text(d));
-            r.set_subtitle_lines(3);
+            r.set_subtitle_lines(widgets::lines(3));
         }
         r.add_prefix(&severity_icon(item.severity));
         r.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));

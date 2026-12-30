@@ -19,6 +19,11 @@ pub fn large_text() -> bool {
     gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()) > 98304 * 5 / 4
 }
 
+/// How many lines a text may take that has room for `n` at normal text: the same words need about twice as many at large text.
+pub fn lines(n: i32) -> i32 {
+    if large_text() { n * 2 } else { n }
+}
+
 /// Space under a tab's content for the floating tab bar.
 pub const BOTTOM_CLEARANCE: i32 = 88;
 
@@ -41,58 +46,63 @@ pub fn page_with_title(title: &str, content: &impl IsA<gtk::Widget>) -> (adw::Na
     (adw::NavigationPage::builder().title(if title.is_empty() { "ProxCtrl" } else { title }).child(&tv).build(), header, title_l)
 }
 
-/// Around the title of a top bar. The bar asks how wide the title must be at the bar's height; the answer was the whole
-/// second line, so that a wide title lay under the button at the other end. Here it only hears what fits beside it.
-mod title_slot {
-    use gtk::glib;
-    use gtk::prelude::*;
-    use gtk::subclass::prelude::*;
-
-    #[derive(Default)]
-    pub struct Imp;
-
-    #[glib::object_subclass]
-    impl ObjectSubclass for Imp {
-        const NAME: &'static str = "CtrlTitleSlot";
-        type Type = Slot;
-        type ParentType = gtk::Widget;
-    }
-
-    impl ObjectImpl for Imp {
-        fn dispose(&self) {
-            while let Some(c) = self.obj().first_child() {
-                c.unparent();
+/// The title of a top bar: up to three lines at large text, two else, then "…". A word that alone is wider than the room
+/// the buttons leave gets smaller letters first, and breaks only when they'd be too small. `bar`: what stands in the bar.
+pub fn title_fits(title: &gtk::Label, bar: &adw::HeaderBar) {
+    fn fit(l: &gtk::Label, room: i32) {
+        use gtk::pango::{AttrFloat, AttrList, EllipsizeMode, WrapMode};
+        l.set_attributes(None);
+        if room <= 0 {
+            return;
+        }
+        l.set_lines(if gtk::Settings::default().is_some_and(|s| s.gtk_xft_dpi() > 98304) { 3 } else { 2 });
+        l.set_ellipsize(EllipsizeMode::None);
+        l.set_wrap_mode(WrapMode::Word);
+        let mut scale = 1.0;
+        for _ in 0..3 {
+            let word = l.measure(gtk::Orientation::Horizontal, -1).0;
+            if word <= room {
+                break;
             }
+            scale = f64::max(scale * room as f64 / word as f64 * 0.98, 0.65);
+            let small = AttrList::new();
+            small.insert(AttrFloat::new_scale(scale));
+            l.set_attributes(Some(&small));
         }
+        l.set_wrap_mode(WrapMode::WordChar);
+        l.set_ellipsize(EllipsizeMode::End);
     }
-
-    impl WidgetImpl for Imp {
-        fn request_mode(&self) -> gtk::SizeRequestMode {
-            gtk::SizeRequestMode::HeightForWidth
-        }
-
-        fn measure(&self, o: gtk::Orientation, size: i32) -> (i32, i32, i32, i32) {
-            let Some(l) = self.obj().first_child().filter(|l| l.should_layout()) else { return (0, 0, -1, -1) };
-            let (min, natural, ..) = l.measure(o, if o == gtk::Orientation::Horizontal { -1 } else { size });
-            (min, natural, -1, -1)
-        }
-
-        fn size_allocate(&self, width: i32, height: i32, _: i32) {
-            if let Some(l) = self.obj().first_child().filter(|l| l.should_layout()) {
-                l.allocate(width, height, -1, None);
+    // (The bar's own padding, and the gaps between what stands in it.)
+    fn beside(l: &gtk::Label, bar: &adw::HeaderBar) -> i32 {
+        fn walk(w: &gtk::Widget, title: &gtk::Widget) -> i32 {
+            if w == title || !w.is_visible() {
+                return 0;
             }
+            if w.is::<gtk::Button>() || w.is::<gtk::MenuButton>() {
+                return w.measure(gtk::Orientation::Horizontal, -1).1 + 7;
+            }
+            let (mut sum, mut c) = (0, w.first_child());
+            while let Some(x) = c {
+                sum += walk(&x, title);
+                c = x.next_sibling();
+            }
+            sum
         }
+        walk(bar.upcast_ref(), l.upcast_ref()) + 40
     }
-
-    glib::wrapper! {
-        pub struct Slot(ObjectSubclass<Imp>) @extends gtk::Widget, @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
-    }
-
-    impl Default for Slot {
-        fn default() -> Self {
-            glib::Object::new()
+    let b = bar.downgrade();
+    let again = move |l: &gtk::Label, width: i32| {
+        if let Some(b) = b.upgrade().filter(|_| width > 0) {
+            fit(l, width - beside(l, &b));
         }
-    }
+    };
+    let b2 = again.clone();
+    crate::ui::fit::when_sized(title, move |l, width| again(l, width));
+    title.connect_label_notify(move |l| {
+        if l.is_mapped() {
+            b2(l, l.root().map_or(0, |r| r.width()));
+        }
+    });
 }
 
 /// The top bar of a pushed screen (ScreenTopBar, CtrlSquareButton): back goes back a page.
@@ -104,9 +114,8 @@ pub fn back_bar(title: &str) -> (adw::HeaderBar, gtk::Label) {
     let dpi = gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304);
     let title_l = gtk::Label::builder().label(title).xalign(0.0).max_width_chars(26 * 98304 / dpi).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(if dpi > 98304 { 3 } else { 2 }).ellipsize(gtk::pango::EllipsizeMode::End).valign(gtk::Align::Center).css_classes(["back-title"]).build();
     title_l.set_visible(!title.is_empty());
-    let holder = title_slot::Slot::default();
-    title_l.set_parent(&holder);
-    header.pack_start(&holder);
+    header.pack_start(&super::title_slot::Slot::around(&title_l));
+    title_fits(&title_l, &header);
     (header, title_l)
 }
 
@@ -191,7 +200,7 @@ pub fn tab_title(text: &str) -> gtk::Label {
 
 /// Upper-case section label in the muted colour (CtrlSectionLabel).
 pub fn label(text: &str) -> gtk::Label {
-    gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).ellipsize(gtk::pango::EllipsizeMode::End).build()
+    gtk::Label::builder().label(text.to_uppercase()).xalign(0.0).css_classes(["ctrl-label"]).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).natural_wrap_mode(gtk::NaturalWrapMode::None).lines(3).ellipsize(gtk::pango::EllipsizeMode::End).build()
 }
 
 // ---------------------------------------------------------------- groups and rows
@@ -264,7 +273,7 @@ pub fn row(title: &str, subtitle: Option<&str>, icon: Option<&str>) -> adw::Acti
     if let Some(s) = subtitle.filter(|s| !s.is_empty()) {
         r.set_subtitle(&glib::markup_escape_text(s));
     }
-    r.set_subtitle_lines(4);
+    r.set_subtitle_lines(lines(4));
     prefix_icon(&r, icon);
     r
 }

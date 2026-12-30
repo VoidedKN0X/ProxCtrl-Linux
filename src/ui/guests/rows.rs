@@ -154,6 +154,13 @@ fn title(g: &Guest) -> gtk::Box {
     let b = gtk::Box::new(gtk::Orientation::Horizontal, 8);
     b.append(&gtk::Label::builder().label(g.vmid.to_string()).css_classes(["data", "muted"]).build());
     let name = gtk::Label::builder().label(if g.name.trim().is_empty() { "—" } else { &g.name }).xalign(0.0).hexpand(true).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["heading"]).build();
+    // (Large text: "nextcl…".)
+    if crate::ui::widgets::large_text() {
+        name.set_wrap(true);
+        name.set_wrap_mode(gtk::pango::WrapMode::WordChar);
+        name.set_natural_wrap_mode(gtk::NaturalWrapMode::None);
+        name.set_lines(3);
+    }
     if g.vmid == 1337 {
         name.add_css_class("elite");
     }
@@ -190,7 +197,9 @@ pub fn detailed(g: &Guest, colors: &TagColors, disk_warn: u32, selecting: bool, 
     row.append(&badge(g, selecting, selected, 40));
     let col = gtk::Box::new(gtk::Orientation::Vertical, 4);
     col.set_hexpand(true);
-    let top = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+    // (Large text: the state goes under the name, beside it neither had room.)
+    let large = crate::ui::widgets::large_text();
+    let top = if large { gtk::Box::new(gtk::Orientation::Vertical, 0) } else { gtk::Box::new(gtk::Orientation::Horizontal, 8) };
     top.append(&title(g));
     let state = if g.template {
         t("Template").to_string()
@@ -199,7 +208,7 @@ pub fn detailed(g: &Guest, colors: &TagColors, disk_warn: u32, selecting: bool, 
     } else {
         status_label(&g.status).to_string()
     };
-    top.append(&gtk::Label::builder().label(state).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
+    top.append(&gtk::Label::builder().label(state).xalign(if large { 0.0 } else { 0.5 }).ellipsize(gtk::pango::EllipsizeMode::End).css_classes(["caption", "muted"]).build());
     col.append(&top);
     if !g.lock.is_empty() || !g.ha_state.is_empty() {
         let mut parts = vec![];

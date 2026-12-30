@@ -173,7 +173,7 @@ impl Screen {
                 let sub = [Some(a.template.clone()), Some(a.version.clone()).filter(|v| !v.is_empty())].into_iter().flatten().collect::<Vec<_>>().join(" · ");
                 let headline = if a.headline.trim().is_empty() { a.template.clone() } else { a.headline.clone() };
                 let r = widgets::row(&headline, Some(&sub), None);
-                r.set_title_lines(2);
+                r.set_title_lines(0);
                 let icon = gtk::Image::from_icon_name(if have { "object-select-symbolic" } else { "folder-download-symbolic" });
                 icon.set_tooltip_text(Some(if have { t("Already on this storage") } else { t("Download") }));
                 if have || enabled {
