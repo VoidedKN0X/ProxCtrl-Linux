@@ -4,6 +4,20 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.30 (2026-12-30)
+
+**The PIN page** says "Waiting for the keyring" when the phone's keyring takes its time, instead of standing there without a word.
+
+**Very large text:** the hints in empty fields get smaller letters instead of being cut off, and long German words break where they should. The page with a node's updates no longer is wider than the window ("Refresh" and "Shell" stand below each other).
+
+**New VM, last step:** the values stand whole in the overview; "130" or "Linux" was split over two lines. Notes of a network card are shown to their end.
+
+**Screen readers:** the search fields, the command field of the guest agent and the fields of cloud-init are read out with their name.
+
+**German dates** are written with their dot ("29. Dez."), and in French a question mark or colon no longer stands alone on a line.
+
+Tested on a PC with the phone's system and a made-up Proxmox server: every page and small window, light and dark, in normal and in very large text, in English, German and French, upright and on its side; the keyring shut, refused, asked again, and opened later, with and without a PIN, and with the newer keyring service oo7, new and moved over; the PIN page with a keyboard and by touch, "Forgot PIN?" refused and agreed to; 400 starts, half of them locked. On a Fairphone 6, also with the made-up server: the update from 1.0.29 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: a real Proxmox server, the phone's own password prompt and fingerprint reader.
+
 ## v1.0.29 (2026-12-30)
 
 **Turning the app lock off** could lose a server's sign-in when it was renewed at that very moment (sign-in with a password; seen on a PC with the phone's system): it was saved with the lock's key, which was deleted right after, and you had to sign in again. Not any more.
