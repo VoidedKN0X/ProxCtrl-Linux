@@ -4,6 +4,18 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.29 (2026-12-30)
+
+**Turning the app lock off** could lose a server's sign-in when it was renewed at that very moment (sign-in with a password; seen on a PC with the phone's system): it was saved with the lock's key, which was deleted right after, and you had to sign in again. Not any more.
+
+**The phone's keyring still shut** (for example after a start unlocked by finger): the settings page no longer makes the window stand still while the keyring is silent, and a silent keyring can no longer hold up the rest of the app.
+
+Turning "Background checks while locked" on and off quickly always ends the way the switch says.
+
+**Very large text:** the names of the fields in the dialogs stand above them and can be read whole, titles wrap instead of being cut off, a name that has to be typed as confirmation is shown whole, and the name of the page in the tab bar fits.
+
+Tested on a PC with the phone's system and a made-up Proxmox server: every page and small window, light and dark, in normal and in very large text, in English, German and French, upright and on its side, with looking rights only and with all rights (creating a VM and a container, clone, migrate, backups, restore, jobs); a sign-in renewed while the app lock was being turned off, and with the lock staying on; the keyring shut, refused, and opened after 25 seconds, with and without a PIN; the PIN page with a keyboard and by touch, "Forgot PIN?" refused and agreed to; 400 starts, half of them locked. On a Fairphone 6, also with the made-up server: the update from 1.0.28 with a PIN, a wrong and the right PIN, "Forgot PIN?" refused, five starts while locked. Not tried: a real Proxmox server, the phone's own password prompt and fingerprint reader.
+
 ## v1.0.28 (2026-12-30)
 
 **Texts that were cut can be read to their end:** names of templates, disks and storage, what is wrong with a storage pool and what to do about it, services, updates, tasks and the small headings. In very large text a guest's state stands under its name, which goes on in the next line.
