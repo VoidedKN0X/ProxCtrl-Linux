@@ -84,7 +84,8 @@ impl Screen {
             self.body.append(&b);
         }
         let path = node::acl(&self.node);
-        let buttons = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        // (Beside each other they were wider than the window in very large text.)
+        let buttons = gtk::Box::new(if widgets::large_text() { gtk::Orientation::Vertical } else { gtk::Orientation::Horizontal }, 8);
         buttons.set_margin_start(12);
         buttons.set_margin_end(12);
         buttons.set_margin_top(8);

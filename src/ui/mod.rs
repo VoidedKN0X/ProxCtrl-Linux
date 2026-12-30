@@ -16,6 +16,7 @@ pub mod blurbar;
 pub mod console;
 pub mod create;
 pub mod guests;
+pub mod hint;
 pub mod home;
 pub mod cover;
 pub mod lock;

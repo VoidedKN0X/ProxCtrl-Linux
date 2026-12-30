@@ -43,7 +43,7 @@ fn detail_row(title: &str, lines: &[String], mono: bool) -> adw::ActionRow {
     let r = adw::ActionRow::builder().title(glib::markup_escape_text(title)).build();
     if !lines.is_empty() {
         r.set_subtitle(&glib::markup_escape_text(&lines.join("\n")));
-        r.set_subtitle_lines(lines.len() as i32 + 1);
+        r.set_subtitle_lines(0);
     }
     if mono {
         r.add_css_class("mono-subtitle");

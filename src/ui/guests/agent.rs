@@ -59,6 +59,8 @@ pub fn open(win: &Window, r: GuestRef, name: &str) {
     let (page, header) = widgets::page(&f("Guest agent  {a0}", &[("a0", &title)]), &outer);
     // The command box stays across refreshes, so what's typed isn't lost.
     let command = gtk::Entry::builder().placeholder_text(t("systemctl is-active docker")).input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE).css_classes(["mono"]).build();
+    crate::ui::hint::fits(&command);
+    crate::ui::widgets::said_as(&command, t("Command"));
     let run_btn = gtk::Button::builder().css_classes(["pill"]).halign(gtk::Align::Start).build();
     run_btn.set_child(Some(&adw::ButtonContent::builder().icon_name("media-playback-start-symbolic").label(t("Run")).build()));
     let me = Rc::new(Screen { win: win.clone(), r, title, body, result, command, run_btn, tracker, data: RefCell::new(Data::default()) });

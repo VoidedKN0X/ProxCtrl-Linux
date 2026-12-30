@@ -316,6 +316,8 @@ pub fn value_row(title: &str, value: &str) -> adw::ActionRow {
         return r;
     }
     let v = gtk::Label::builder().label(value).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(1.0).selectable(true).css_classes(["dim-label"]).build();
+    // Without a least width the row gives the name all the room and breaks even "130" in two.
+    v.set_width_chars((value.chars().count() as i32 + 1).min(22));
     v.set_max_width_chars(28);
     r.add_suffix(&v);
     r
@@ -809,46 +811,8 @@ fn name_above(list: &gtk::ListBox, e: &adw::EntryRow) {
         row.set_header(Some(&l));
     });
     e.upcast_ref::<gtk::ListBoxRow>().update_property(&[gtk::accessible::Property::Label(&e.title())]);
-    if let Some(typed) = e.delegate().and_downcast::<gtk::Text>() {
-        typed.update_property(&[gtk::accessible::Property::Label(&e.title())]);
-    }
+    said_as(e, &e.title());
     e.set_title("");
-}
-
-/// The name of a field gets smaller letters when it is wider than the field.
-pub fn name_fits(e: &impl IsA<adw::EntryRow>) {
-    fn names(w: &gtk::Widget, title: &str, found: &mut Vec<gtk::Label>) {
-        let mut c = w.first_child();
-        while let Some(ch) = c {
-            match ch.downcast_ref::<gtk::Label>() {
-                Some(l) if l.text() == title => found.push(l.clone()),
-                _ => names(&ch, title, found),
-            }
-            c = ch.next_sibling();
-        }
-    }
-    let mut found = vec![];
-    let e: &adw::EntryRow = e.as_ref();
-    names(e.upcast_ref(), &e.title(), &mut found);
-    for l in found {
-        crate::ui::fit::when_sized(&l, |l, _| {
-            let l = l.clone();
-            glib::idle_add_local_once(move || {
-                // (The pencil stands in the same box: the typed text has the room beside it, and so has the name.)
-                let text = l.parent().and_then(|p| std::iter::successors(p.first_child(), |c| c.next_sibling()).find(|c| c.is::<gtk::Text>()));
-                let room = text.or(l.parent()).map_or(0, |w| w.width());
-                l.set_attributes(None);
-                l.set_ellipsize(gtk::pango::EllipsizeMode::None);
-                let whole = l.measure(gtk::Orientation::Horizontal, -1).1;
-                l.set_ellipsize(gtk::pango::EllipsizeMode::End);
-                if room > 0 && whole > room {
-                    let small = gtk::pango::AttrList::new();
-                    small.insert(gtk::pango::AttrFloat::new_scale(f64::max(room as f64 / whole as f64 * 0.97, 0.65)));
-                    l.set_attributes(Some(&small));
-                }
-            });
-        });
-    }
 }
 
 /// Puts a field in `list`. At large text its long name stands above it; else it fits in the field, in smaller letters if
@@ -857,7 +821,7 @@ pub fn append_field(list: &gtk::ListBox, e: &impl IsA<adw::EntryRow>) {
     if large_text() && e.as_ref().title().chars().count() > 14 {
         name_above(list, e.as_ref());
     } else {
-        name_fits(e);
+        crate::ui::hint::fits(e.as_ref());
     }
     list.append(e.as_ref());
 }
@@ -902,4 +866,15 @@ pub fn tab_fits(bar: &gtk::Box, name: &gtk::Label) {
         word_fits(l, width - 52 - (wide(bar.upcast_ref()) - wide(l.upcast_ref())));
         l.set_ellipsize(gtk::pango::EllipsizeMode::End);
     });
+}
+
+/// The name of a field for a screen reader, where the field shows it as a hint only.
+pub fn said_as(e: &impl IsA<gtk::Editable>, name: &str) {
+    let e: &gtk::Editable = e.as_ref();
+    // (An entry has the focus itself; in an entry row it is the text in it, named by a label that may be empty.)
+    e.update_property(&[gtk::accessible::Property::Label(name)]);
+    if let Some(typed) = e.delegate().and_downcast::<gtk::Text>() {
+        typed.reset_relation(gtk::AccessibleRelation::LabelledBy);
+        typed.update_property(&[gtk::accessible::Property::Label(name)]);
+    }
 }

@@ -212,6 +212,10 @@ impl Screen {
         } else {
             gtk::Entry::builder().text(&e.value).input_hints(gtk::InputHints::NO_SPELLCHECK | gtk::InputHints::LOWERCASE).build().upcast()
         };
+        // (The field has no name of its own on the page: the dialog's title is it.)
+        if let Some(f) = entry.dynamic_cast_ref::<gtk::Editable>() {
+            crate::ui::widgets::said_as(f, &e.label);
+        }
         b.append(&entry);
         b.append(&gtk::Label::builder().label(&e.hint).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption", "muted"]).build());
         let d = super::dialogs::form_dialog(&e.label, None, &b, t("Save"), false, true);

@@ -136,6 +136,7 @@ pub fn edit_tags(win: &Window, initial: &[String], colors: &TagColors, on: impl 
     let entry = adw::EntryRow::builder().title(t("New tag")).build();
     let add = gtk::Button::builder().icon_name("list-add-symbolic").tooltip_text(t("Add tag")).css_classes(["flat"]).valign(gtk::Align::Center).build();
     entry.add_suffix(&add);
+    crate::ui::hint::fits(&entry);
     l.append(&entry);
     b.append(&l);
     b.append(&caption(t("Letters, digits and - _ + . only")));

@@ -776,6 +776,7 @@ fn tfa_dialog(win: &Window, on: impl Fn(String, Rc<TfaDialog>) + 'static) {
     let list = gtk::ListBox::builder().selection_mode(gtk::SelectionMode::None).css_classes(["boxed-list"]).build();
     let entry = adw::PasswordEntryRow::builder().title(t("Code")).build();
     entry.set_input_purpose(gtk::InputPurpose::Pin);
+    crate::ui::hint::fits(&entry);
     list.append(&entry);
     b.append(&list);
     let err = widgets::text("", &["error-text", "caption"]);

@@ -337,7 +337,6 @@ impl Tab {
         self.render_menu();
         let ov = store::state();
         let server = session::active();
-        let access = session::access();
         let node = self.node();
         let entry = node.as_ref().and_then(|n| ov.nodes.iter().find(|x| &x.node == n).cloned());
         let st = self.st.borrow();

@@ -43,6 +43,8 @@ pub fn open(win: &Window, node: &str) {
     let col = gtk::Box::new(gtk::Orientation::Vertical, 0);
     col.append(&parts::connection_banner(win));
     let search = gtk::SearchEntry::builder().placeholder_text(t("Filter, like a service name")).margin_start(16).margin_end(16).margin_top(6).build();
+    crate::ui::hint::fits(&search);
+    crate::ui::widgets::said_as(&search, t("Filter, like a service name"));
     col.append(&search);
     let bar = gtk::Box::new(gtk::Orientation::Horizontal, 10);
     bar.set_margin_start(16);

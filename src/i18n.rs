@@ -127,6 +127,10 @@ pub fn format_date(d: &gtk::glib::DateTime, fmt: &str) -> String {
             (None, None) => out.push('%'),
         }
         rest = &rest[i + 1 + spec_len..];
+        // ("29. Dez.": in German the day before a month's name has a dot.)
+        if l == 3 && matches!(spec, Some('e' | 'd')) && (rest.starts_with(" %b") || rest.starts_with(" %B")) {
+            out.push('.');
+        }
     }
     out.push_str(rest);
     out

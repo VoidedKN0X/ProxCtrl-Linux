@@ -181,6 +181,8 @@ pub fn tab(win: &Window, _header: &adw::HeaderBar) -> gtk::Widget {
     crate::ui::room::only_with(win.widget(), &head);
     root.append(&head);
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search by name or ID")).margin_start(20).margin_end(20).margin_top(4).margin_bottom(4).build();
+    crate::ui::hint::fits(&search);
+    widgets::said_as(&search, t("Search by name or ID"));
     let search_rev = gtk::Revealer::builder().child(&search).build();
     root.append(&search_rev);
     let banner = gtk::Box::new(gtk::Orientation::Vertical, 0);

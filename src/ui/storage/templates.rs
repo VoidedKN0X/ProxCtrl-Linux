@@ -35,6 +35,8 @@ pub fn open(win: &Window, node: &str, storage_id: &str) {
     let tracker = TaskTracker::new();
     col.append(tracker.widget());
     let search = gtk::SearchEntry::builder().placeholder_text(t("Search templates")).margin_start(20).margin_end(20).margin_top(8).margin_bottom(8).build();
+    crate::ui::hint::fits(&search);
+    widgets::said_as(&search, t("Search templates"));
     col.append(&search);
     let oci = gtk::Box::new(gtk::Orientation::Vertical, 0);
     col.append(&oci);
