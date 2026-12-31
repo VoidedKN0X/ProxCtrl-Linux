@@ -709,7 +709,7 @@ fn trust_dialog(win: &Window, cert: &tls::CertInfo, changed: bool, on_trust: imp
     };
     b.append(&widgets::text(&intro, if changed { &["error-text"] } else { &[] }));
     b.append(&widgets::text(t("Check that this SHA-256 fingerprint matches the one on your node (Datacenter › your node › System › Certificates, or run: pvenode cert info):"), &[]));
-    b.append(&gtk::Label::builder().label(tls::pretty(&cert.sha256)).wrap(true).wrap_mode(gtk::pango::WrapMode::Char).selectable(true).xalign(0.0).css_classes(["mono", "ctrl-card", "caption"]).build());
+    b.append(&gtk::Label::builder().label(tls::pretty(&cert.sha256)).wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).selectable(true).xalign(0.0).css_classes(["mono", "ctrl-card", "caption"]).build());
     if !cert.subject.is_empty() {
         b.append(&widgets::text(&f("Issued to: {a0}", &[("a0", &cert.subject)]), &["dim-label", "caption"]));
     }
@@ -783,6 +783,8 @@ fn tfa_dialog(win: &Window, on: impl Fn(String, Rc<TfaDialog>) + 'static) {
     err.set_visible(false);
     b.append(&err);
     let switch = gtk::Button::builder().label(t("Use a recovery key instead")).css_classes(["flat"]).halign(gtk::Align::Start).build();
+    // (Its German text made the panel wider than a phone, with the close button off the screen.)
+    crate::ui::fit::button(&switch);
     b.append(&switch);
     let verify = gtk::Button::builder().label(t("Verify")).css_classes(["cta"]).sensitive(false).build();
     b.append(&verify);
@@ -824,6 +826,7 @@ fn tfa_dialog(win: &Window, on: impl Fn(String, Rc<TfaDialog>) + 'static) {
     let s2 = submit.clone();
     verify.connect_clicked(move |_| s2());
     entry.connect_entry_activated(move |_| submit());
+    crate::ui::panel::scrolls(&d, win.widget());
     d.present(Some(win.widget()));
     entry.grab_focus();
 }
