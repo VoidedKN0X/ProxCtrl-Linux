@@ -20,6 +20,19 @@ pub fn free(l: &gtk::Label) {
         hush(l);
         l.connect_label_notify(hush);
     }
+    l.connect_label_notify(known);
+    let reader = glib::SignalGroup::new::<gtk::ATContext>();
+    let w = l.downgrade();
+    reader.connect_local("notify::realized", false, move |_| {
+        w.upgrade().iter().for_each(known);
+        None
+    });
+    let watch = move |l: &gtk::Label| {
+        reader.set_target(page(l).map(|p| p.at_context()).as_ref());
+        known(l);
+    };
+    watch(l);
+    l.connect_root_notify(watch);
     let click = gtk::GestureClick::builder().name(OURS).touch_only(marks).build();
     let from = std::rc::Rc::new(std::cell::RefCell::new(None::<String>));
     let f = from.clone();
@@ -45,6 +58,22 @@ fn hush(l: &gtk::Label) {
     for c in clicks(l).iter().filter(|c| !ours(c)) {
         c.set_propagation_phase(gtk::PropagationPhase::None);
     }
+}
+
+/// GTK 4.24 makes what a screen reader sees of a link only while it tells that reader about the label, and then enters
+/// the label twice; once the page is closed the second entry points nowhere, and the app ends when the screen is read.
+/// Made before that, it's entered once. That costs time with every text, so only once a reader looks into the window:
+/// it gets to all that is in there through the window's content.
+fn known(l: &gtk::Label) {
+    let c = page(l).map(|p| p.at_context());
+    if c.is_some_and(|c| c.find_property("realized").is_some() && c.property("realized")) {
+        let _ = l.first_accessible_child();
+    }
+}
+
+/// What the label's window holds.
+fn page(l: &gtk::Label) -> Option<gtk::Widget> {
+    l.root()?.first_child()
 }
 
 fn clicks(l: &gtk::Label) -> Vec<gtk::GestureClick> {
