@@ -87,6 +87,12 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.32" date="2026-12-31">
+      <description>
+        <p>The panel was wider than the screen: the close button and half of the confirm button were out of sight. "Stattdessen einen Wiederherstellungsschlüssel verwenden" now goes on to a second line. The panel also scrolls when the screen is too low for it.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.32</url>
+    </release>
     <release version="1.0.31" date="2026-12-30">
       <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.31</url>
     </release>

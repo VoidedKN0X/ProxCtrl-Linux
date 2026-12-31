@@ -4,6 +4,14 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.32 (2026-12-31)
+
+**Fixed: the question for the two-factor code in German.** The panel was wider than the screen: the close button and half of the confirm button were out of sight. "Stattdessen einen Wiederherstellungsschlüssel verwenden" now goes on to a second line. The panel also scrolls when the screen is too low for it.
+
+**Easier to compare:** when you add a server with its own certificate, the fingerprint is shown in groups of four.
+
+Checked on a PC with the phone's system and made-up data: the question for the code upright and on its side, in English and German, at normal and twice the text size, on screens of 405 and 360 points. On a Fairphone 6: updated from the last version with an app PIN, a wrong and the right PIN, five starts. Not tried: turning the phone itself, a real finger on the screen.
+
 ## v1.0.31 (2026-12-30)
 
 **"Forgot PIN?"** now asks this phone's keyring first. When the keyring had been locked while the PIN page was up and its question was closed or not answered, the servers with their sign-ins and ProxCtrl's settings were deleted, and only then it turned out that the lock couldn't go. Now nothing is deleted until the keyring is open. (Found in tests on a PC with the phone's system.)
