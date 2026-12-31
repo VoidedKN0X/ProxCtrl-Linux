@@ -87,6 +87,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.34" date="2026-12-31">
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.34</url>
+    </release>
     <release version="1.0.33" date="2026-12-31">
       <description>
         <p>After restoring a backup, the page went on showing the old choices until it was opened again; now it shows the restored ones at once.</p>

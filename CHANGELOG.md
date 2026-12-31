@@ -4,6 +4,12 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.34 (2026-12-31)
+
+**Screen readers no longer end the app.** When a page with a link in it (a note of a guest, for example) was closed while a screen reader was on, ProxCtrl could end by itself a moment later: GTK entered such a link twice, and the second entry pointed nowhere once the page was gone. It is entered once now. Nothing changes when no screen reader is used.
+
+Seen on a PC with the phone's system and a made-up Proxmox server, with a test program that reads the pages the way a screen reader does: 1.0.33 ended at the fourth page, this version went through 34 pages. There too: every page in German and French on a screen of 360 points, and the pages at rest. On a Fairphone 6: the update from 1.0.33 with a PIN, a wrong and the right PIN, five starts. Not tried: a real screen reader on the phone, a real server, and a reader whose very first question to the app is what's under the finger, on a link; that may still go wrong.
+
 ## v1.0.33 (2026-12-31)
 
 **Fixed: Settings after a restore.** After restoring a backup, the page went on showing the old choices until it was opened again; now it shows the restored ones at once.
