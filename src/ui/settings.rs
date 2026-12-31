@@ -33,25 +33,23 @@ fn sync_fp_row() {
 
 pub fn open(win: &Window) {
     let holder = gtk::Box::new(gtk::Orientation::Vertical, 0);
-    let fill: Rc<dyn Fn()> = {
-        let (holder, win) = (holder.clone(), win.clone());
-        Rc::new(move || {
-            while let Some(c) = holder.first_child() {
-                holder.remove(&c);
-                crate::ui::release::removed(&c);
-            }
-            holder.append(&content(&win));
-        })
-    };
-    fill();
+    fill(win, &holder);
     let (page, _) = widgets::page(t("Settings"), &widgets::scroll(&holder));
     // The lock may have been turned on or off on a PIN screen: show it as it is now.
-    let f2 = fill.clone();
-    page.connect_showing(move |_| f2());
+    let w = win.clone();
+    page.connect_showing(move |_| fill(&w, &holder));
     win.push(&page);
 }
 
-fn content(win: &Window) -> gtk::Box {
+fn fill(win: &Window, holder: &gtk::Box) {
+    while let Some(c) = holder.first_child() {
+        holder.remove(&c);
+        crate::ui::release::removed(&c);
+    }
+    holder.append(&content(win, holder));
+}
+
+fn content(win: &Window, holder: &gtk::Box) -> gtk::Box {
     let body = widgets::column();
     let s = prefs::load();
 
@@ -191,7 +189,7 @@ fn content(win: &Window) -> gtk::Box {
     ));
     body.append(&g.root);
 
-    body.append(&backup_group(win));
+    body.append(&backup_group(win, holder));
     body
 }
 
@@ -334,7 +332,7 @@ fn can(win: &Window, title: &str) -> bool {
     backup_whole::can(win.widget(), title, &made_of(), false)
 }
 
-fn backup_group(win: &Window) -> gtk::Box {
+fn backup_group(win: &Window, holder: &gtk::Box) -> gtk::Box {
     let g = Group::new(Some(t("Back up and restore"))).with_footer(t("The file holds this app's settings only: how the guest list is sorted and shown, the warning thresholds, the two Hide switches and your notification choices. It never holds servers, token secrets, passwords, certificates or anything about the app lock, so set those up again on a new phone."));
     let w = win.clone();
     g.add(&widgets::nav_row(t("Export settings"), Some(t("Save them to a file you choose")), Some("document-save-symbolic"), move || {
@@ -357,14 +355,14 @@ fn backup_group(win: &Window) -> gtk::Box {
             w2.toast(if ok { t("Settings exported.") } else { t("Couldn't write the file.") });
         });
     }));
-    let w = win.clone();
+    let (w, h) = (win.clone(), holder.downgrade());
     g.add(&widgets::nav_row(t("Import settings"), Some(t("Read them from a file exported by ProxCtrl")), Some("document-open-symbolic"), move || {
         if !can(&w, t("Nothing was restored")) {
             return;
         }
         let d = gtk::FileDialog::builder().title(t("Import settings")).build();
         lock_ui::expect_return();
-        let w2 = w.clone();
+        let (w2, h) = (w.clone(), h.clone());
         d.open(Some(w.widget()), gtk::gio::Cancellable::NONE, move |r| {
             let Ok(file) = r else { return };
             // Bigger files than this aren't settings files; they're not read at all.
@@ -395,7 +393,7 @@ fn backup_group(win: &Window) -> gtk::Box {
                 list.iter().map(|l| format!("•  {l}")).collect::<Vec<_>>().join("\n"),
                 t("Everything else stays as it is. An import never turns off a Hide switch, never touches the app lock, and never adds a server, trusts a certificate or allows plain HTTP.")
             );
-            let w3 = w2.clone();
+            let (w3, h) = (w2.clone(), h.clone());
             widgets::confirm(&w2, t("Replace these settings?"), Some(&body), t("Replace"), false, move || {
                 let m = merged.clone();
                 prefs::update(move |p| {
@@ -413,6 +411,10 @@ fn backup_group(win: &Window) -> gtk::Box {
                     p.notify_sustain = m.notify_sustain;
                 });
                 crate::notify::apply();
+                // (The page showed the old choices until it was opened again.)
+                if let Some(h) = h.upgrade() {
+                    fill(&w3, &h);
+                }
                 w3.toast(t("Settings imported."));
             });
         });
