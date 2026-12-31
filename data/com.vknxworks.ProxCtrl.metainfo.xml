@@ -87,6 +87,13 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.33" date="2026-12-31">
+      <description>
+        <p>After restoring a backup, the page went on showing the old choices until it was opened again; now it shows the restored ones at once.</p>
+        <p>ProxCtrl could, rarely, close by itself while a window to save a file closed.</p>
+      </description>
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.33</url>
+    </release>
     <release version="1.0.32" date="2026-12-31">
       <description>
         <p>The panel was wider than the screen: the close button and half of the confirm button were out of sight. "Stattdessen einen Wiederherstellungsschlüssel verwenden" now goes on to a second line. The panel also scrolls when the screen is too low for it.</p>
