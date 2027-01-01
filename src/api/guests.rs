@@ -466,7 +466,8 @@ pub struct Nic {
 
 #[derive(Clone, Debug)]
 pub struct Resources {
-    pub cores: i64,
+    /// None: a container without a number of its own, which may use all of the node's cores.
+    pub cores: Option<i64>,
     pub sockets: i64,
     pub memory_mib: i64,
     pub balloon_mib: Option<i64>,
@@ -561,7 +562,7 @@ impl Resources {
             })
             .collect();
         Resources {
-            cores: o.i("cores").unwrap_or(1),
+            cores: o.i("cores").or((kind == GuestType::Qemu).then_some(1)),
             sockets: o.i("sockets").unwrap_or(1),
             memory_mib: memory,
             balloon_mib: if kind == GuestType::Qemu { o.i("balloon") } else { None },
@@ -584,6 +585,14 @@ pub fn options(kind: GuestType, o: &Value) -> Vec<(String, String)> {
     keys.iter().filter_map(|k| o.s(k).filter(|v| !v.trim().is_empty()).map(|v| (k.to_string(), v))).collect()
 }
 
+impl Resources {
+    /// Ballooning's minimum when it is above `memory`: Proxmox refuses such a change. (Less than the minimum only counts
+    /// when the memory changes; 0 is ballooning off.)
+    pub fn balloon_above(&self, memory: i64) -> Option<i64> {
+        self.balloon_mib.filter(|b| *b > 0 && memory < *b && memory != self.memory_mib)
+    }
+}
+
 fn with_digest(mut f: Form, digest: &Option<String>) -> Form {
     if let Some(d) = digest.as_ref().filter(|d| !d.is_empty()) {
         f.push(("digest".into(), d.clone()));
@@ -591,11 +600,11 @@ fn with_digest(mut f: Form, digest: &Option<String>) -> Form {
     f
 }
 
-/// Saves cores and memory (and swap for containers); only changed values are sent.
-pub async fn set_cpu_memory(pve: &Pve, r: &GuestRef, cur: &Resources, cores: i64, memory: i64, swap: Option<i64>) -> Result<(), PveError> {
+/// Saves cores and memory (and swap for containers); only changed values are sent, and never an empty number of cores.
+pub async fn set_cpu_memory(pve: &Pve, r: &GuestRef, cur: &Resources, cores: Option<i64>, memory: i64, swap: Option<i64>) -> Result<(), PveError> {
     let mut f = Form::new();
-    if cores != cur.cores {
-        f.push(("cores".into(), cores.to_string()));
+    if let Some(c) = cores.filter(|c| Some(*c) != cur.cores) {
+        f.push(("cores".into(), c.to_string()));
     }
     if memory != cur.memory_mib {
         f.push(("memory".into(), memory.to_string()));
@@ -1141,4 +1150,21 @@ pub async fn ci_set(pve: &Pve, r: &GuestRef, key: &str, value: &str, digest: &Op
 /// Writes the cloud-init image again (PUT {base}/cloudinit).
 pub async fn ci_regenerate(pve: &Pve, r: &GuestRef) -> Result<(), PveError> {
     pve.put(&format!("{}/cloudinit", r.base()), Form::new()).await.map(|_| ())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cores_and_balloon() {
+        let ct = Resources::parse(GuestType::Lxc, &serde_json::json!({"memory": 2048}));
+        assert_eq!(ct.cores, None);
+        assert_eq!(Resources::parse(GuestType::Lxc, &serde_json::json!({"cores": 1})).cores, Some(1));
+        let vm = Resources::parse(GuestType::Qemu, &serde_json::json!({"memory": "4096", "balloon": 1050}));
+        assert_eq!(vm.cores, Some(1));
+        assert_eq!((vm.balloon_above(1049), vm.balloon_above(1050), vm.balloon_above(4096)), (Some(1050), None, None));
+        let off = Resources::parse(GuestType::Qemu, &serde_json::json!({"memory": "4096", "balloon": 0}));
+        assert_eq!((off.balloon_above(16), ct.balloon_above(16)), (None, None));
+    }
 }

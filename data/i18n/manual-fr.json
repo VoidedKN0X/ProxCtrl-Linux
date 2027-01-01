@@ -157,5 +157,8 @@
 "What you saved before can't be opened right now. Nothing was deleted. Close the app and open it again.": "Ce que vous aviez enregistré ne peut pas être ouvert pour l'instant. Rien n'a été supprimé. Fermez l'appli et rouvrez-la.",
 "They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Ils sont chiffrés, et le trousseau de ce téléphone ne répond pas. Ils reviennent dès qu'il répond. Rien n'a été supprimé.",
 "Confirm with your phone's password": "Confirmez avec le mot de passe de votre téléphone",
-"Couldn't confirm it's you. Nothing was deleted.": "Impossible de confirmer que c'est vous. Rien n'a été supprimé."
+"Couldn't confirm it's you. Nothing was deleted.": "Impossible de confirmer que c'est vous. Rien n'a été supprimé.",
+"All of the node's cores": "Tous les cœurs du nœud",
+"Empty: all of the node's cores": "Vide : tous les cœurs du nœud",
+"Ballooning needs at least {a0} MiB. Proxmox refuses less.": "Le ballooning demande au moins {a0} Mio. Proxmox refuse moins."
 }

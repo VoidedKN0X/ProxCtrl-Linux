@@ -66,14 +66,22 @@ pub fn power_confirm(win: &Window, action: PowerAction, name: &str, on: impl Fn(
 }
 
 /// Cores and memory (and swap for containers).
-pub fn edit_resources(win: &Window, kind: GuestType, res: &Resources, running: bool, can_cpu: bool, can_mem: bool, on: impl Fn(i64, i64, Option<i64>) + 'static) {
+pub fn edit_resources(win: &Window, kind: GuestType, res: &Resources, running: bool, can_cpu: bool, can_mem: bool, on: impl Fn(Option<i64>, i64, Option<i64>) + 'static) {
     let b = gtk::Box::new(gtk::Orientation::Vertical, 8);
     let l = list();
-    let cores = adw::EntryRow::builder().title(if kind == GuestType::Qemu && res.sockets > 1 { t("Cores per socket") } else { t("Cores") }).text(res.cores.to_string()).sensitive(can_cpu).build();
+    let cores = adw::EntryRow::builder().title(if kind == GuestType::Qemu && res.sockets > 1 { t("Cores per socket") } else { t("Cores") }).text(res.cores.map(|c| c.to_string()).unwrap_or_default()).sensitive(can_cpu).build();
     digits(&cores, 3);
     let mem = adw::EntryRow::builder().title(t("Memory (MiB)")).text(res.memory_mib.to_string()).sensitive(can_mem).build();
     digits(&mem, 8);
-    crate::ui::widgets::append_field(&l, &cores);
+    if res.cores.is_none() {
+        // (A list of its own, so that the line stands right under the field.)
+        let own = list();
+        crate::ui::widgets::append_field(&own, &cores);
+        b.append(&own);
+        b.append(&caption(t("Empty: all of the node's cores")));
+    } else {
+        crate::ui::widgets::append_field(&l, &cores);
+    }
     crate::ui::widgets::append_field(&l, &mem);
     let swap = adw::EntryRow::builder().title(t("Swap (MiB)")).text(res.swap_mib.map(|s| s.to_string()).unwrap_or_default()).sensitive(can_mem).build();
     digits(&swap, 8);
@@ -83,6 +91,8 @@ pub fn edit_resources(win: &Window, kind: GuestType, res: &Resources, running: b
     b.append(&l);
     let mem_hint = caption("");
     b.append(&mem_hint);
+    let too_low = gtk::Label::builder().wrap(true).wrap_mode(gtk::pango::WrapMode::WordChar).xalign(0.0).css_classes(["caption", "warning-text"]).visible(false).build();
+    b.append(&too_low);
     let presets = gtk::FlowBox::builder().selection_mode(gtk::SelectionMode::None).column_spacing(6).row_spacing(6).max_children_per_line(5).sensitive(can_mem).build();
     presets.add_css_class("filter-chips");
     for preset in [1024i64, 2048, 4096, 8192, 16384] {
@@ -98,16 +108,22 @@ pub fn edit_resources(win: &Window, kind: GuestType, res: &Resources, running: b
     let d = form_dialog(t("Edit cores and memory"), None, &b, t("Save"), false, false);
     let res = res.clone();
     let check = {
-        let (d, cores, mem, swap, mem_hint, res) = (d.clone(), cores.clone(), mem.clone(), swap.clone(), mem_hint.clone(), res.clone());
+        let (d, cores, mem, swap, mem_hint, too_low, res) = (d.clone(), cores.clone(), mem.clone(), swap.clone(), mem_hint.clone(), too_low.clone(), res.clone());
         move || {
             let c = cores.text().parse::<i64>().ok();
             let m = mem.text().parse::<i64>().ok();
             let s = if kind == GuestType::Lxc { swap.text().parse::<i64>().ok() } else { None };
             mem_hint.set_label(&m.map(fmt_mib).unwrap_or_default());
-            let cores_ok = c.is_some_and(|c| (1..=512).contains(&c));
-            let mem_ok = m.is_some_and(|m| m >= 16);
+            let cores_ok = c.is_some_and(|c| (1..=512).contains(&c)) || (cores.text().is_empty() && res.cores.is_none());
+            if cores_ok { cores.remove_css_class("error") } else { cores.add_css_class("error") }
+            let least = m.and_then(|m| res.balloon_above(m));
+            too_low.set_visible(least.is_some());
+            if let Some(b) = least {
+                too_low.set_label(&f("Ballooning needs at least {a0} MiB. Proxmox refuses less.", &[("a0", &b)]));
+            }
+            let mem_ok = m.is_some_and(|m| m >= 16) && least.is_none();
             let swap_ok = kind != GuestType::Lxc || s.is_some_and(|s| s >= 0);
-            let changed = c != Some(res.cores) || m != Some(res.memory_mib) || (kind == GuestType::Lxc && s != res.swap_mib);
+            let changed = c != res.cores || m != Some(res.memory_mib) || (kind == GuestType::Lxc && s != res.swap_mib);
             d.set_response_enabled("ok", cores_ok && mem_ok && swap_ok && changed);
         }
     };
@@ -118,7 +134,7 @@ pub fn edit_resources(win: &Window, kind: GuestType, res: &Resources, running: b
     }
     check();
     d.connect_response(Some("ok"), move |_, _| {
-        let c = cores.text().parse().unwrap_or(res.cores);
+        let c = cores.text().parse().ok().or(res.cores);
         let m = mem.text().parse().unwrap_or(res.memory_mib);
         let s = if kind == GuestType::Lxc { swap.text().parse().ok() } else { None };
         on(c, m, s);
@@ -549,11 +565,12 @@ pub fn notes(win: &Window, initial: &str, on: impl Fn(String) + 'static) {
     d.present(Some(win.widget()));
 }
 
-/// "4 cores" / "2 sockets × 2 cores (4 in total)".
+/// "4 cores" / "2 sockets × 2 cores (4 in total)" / "All of the node's cores".
 pub fn cpu_line(kind: GuestType, res: &Resources) -> String {
+    let Some(cores) = res.cores else { return t("All of the node's cores").into() };
     if kind == GuestType::Qemu && res.sockets > 1 {
-        f("{a0} sockets × {a1} cores ({a2} in total)", &[("a0", &res.sockets), ("a1", &res.cores), ("a2", &(res.sockets * res.cores))])
+        f("{a0} sockets × {a1} cores ({a2} in total)", &[("a0", &res.sockets), ("a1", &cores), ("a2", &(res.sockets * cores))])
     } else {
-        p("{n} core", "{n} cores", res.cores, &[])
+        p("{n} core", "{n} cores", cores, &[])
     }
 }

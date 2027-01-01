@@ -157,5 +157,8 @@
 "What you saved before can't be opened right now. Nothing was deleted. Close the app and open it again.": "Was du vorher gespeichert hattest, lässt sich gerade nicht öffnen. Es wurde nichts gelöscht. Schließe die App und öffne sie wieder.",
 "They're encrypted, and this phone's keyring doesn't answer. They come back as soon as it does. Nothing was deleted.": "Sie sind verschlüsselt, und der Schlüsselbund dieses Telefons antwortet nicht. Sie kommen zurück, sobald er antwortet. Es wurde nichts gelöscht.",
 "Confirm with your phone's password": "Bestätige mit dem Passwort deines Smartphones",
-"Couldn't confirm it's you. Nothing was deleted.": "Konnte nicht bestätigen, dass du es bist. Es wurde nichts gelöscht."
+"Couldn't confirm it's you. Nothing was deleted.": "Konnte nicht bestätigen, dass du es bist. Es wurde nichts gelöscht.",
+"All of the node's cores": "Alle Kerne der Node",
+"Empty: all of the node's cores": "Leer: alle Kerne der Node",
+"Ballooning needs at least {a0} MiB. Proxmox refuses less.": "Ballooning braucht mindestens {a0} MiB. Weniger lehnt Proxmox ab."
 }

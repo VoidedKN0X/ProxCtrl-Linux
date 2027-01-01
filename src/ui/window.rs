@@ -120,12 +120,23 @@ impl Window {
     pub fn toast(&self, t: &str) {
         // A long text wraps instead of being cut off at the edge of the message.
         let toast = adw::Toast::new("");
-        // Fewer characters a line when the text is large, or the message is measured wider than the
-        // screen, too low for its lines, and the first and last line are cut off.
-        let chars = (30.0 * 98304.0 / gtk::Settings::default().map_or(98304, |s| s.gtk_xft_dpi()).max(98304) as f64) as i32;
-        let label = gtk::Label::builder().label(t).wrap(t.chars().count() as i32 > chars).wrap_mode(gtk::pango::WrapMode::WordChar).max_width_chars(chars).justify(gtk::Justification::Center).build();
+        // No more characters a line than there is room for beside the close button, in a narrow window or with
+        // large text, or the message is measured too low for its lines and the first and last line are cut off.
+        let label = gtk::Label::builder().label(t).wrap_mode(gtk::pango::WrapMode::WordChar).justify(gtk::Justification::Center).build();
+        let m = label.pango_context().metrics(None, None);
+        let letter = m.approximate_char_width().max(m.approximate_digit_width()).max(1) as f64 / gtk::pango::SCALE as f64;
+        let width = match self.0.win.width() {
+            0 => 360,
+            w => w,
+        };
+        let fit = |room: i32| (room as f64 / letter) as i32;
+        let chars = fit(width - 136).clamp(8, 30);
+        // (But as many as its longest word has, up to 19: a word stays whole where there is room.)
+        let chars = t.split_whitespace().map(|w| w.chars().count() as i32).max().unwrap_or(0).min(19).min(fit(width - 96)).max(chars);
+        label.set_wrap(t.chars().count() as i32 > chars);
+        label.set_max_width_chars(chars);
         toast.set_custom_title(Some(&label));
-        toast.set_timeout(4);
+        toast.set_timeout(if t.chars().count() > 90 { 8 } else { 4 });
         self.lift_toasts();
         self.0.toasts.add_toast(toast);
     }
