@@ -87,6 +87,9 @@
   </supports>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="1.0.37" date="2027-01-01">
+      <url type="details">https://github.com/VoidedKN0X/ProxCtrl-Linux/releases/tag/v1.0.37</url>
+    </release>
     <release version="1.0.36" date="2027-01-01">
       <description>
         <p>Cores and memory of a guest. A container without a number of cores of its own may use all of its node's cores. ProxCtrl showed "1 core" for it, and 1 couldn't be set. Now it says "All of the node's cores", and any number can be set.</p>
