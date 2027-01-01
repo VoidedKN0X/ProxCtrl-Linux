@@ -4,6 +4,15 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.36 (2027-01-01)
+
+**Fixed:** **Cores and memory of a guest.** A container without a number of cores of its own may use all of its node's cores. ProxCtrl showed "1 core" for it, and 1 couldn't be set. Now it says "All of the node's cores", and any number can be set.
+
+- A VM's memory can't go below its ballooning minimum, because Proxmox refuses that. The window now says how much is needed, instead of an error afterwards.
+- Long messages are no longer cut off at the top and bottom in a narrow window or with very large text.
+
+Tested on a PC in the phone's system against a stand-in written from Proxmox's published source, not against a real Proxmox server.
+
 ## v1.0.35 (2027-01-01)
 
 **Only one connection for push notifications.** When you turn push off or enter another ntfy address, the connection to the old address is closed at once. Before, it could stay open until ProxCtrl was ended.
