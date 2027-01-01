@@ -4,6 +4,14 @@ What changed in each release of ProxCtrl for Linux, newest first. Every release 
 
 This file follows the release list in the app's AppStream metadata (`data/com.vknxworks.ProxCtrl.metainfo.xml`), which is what GNOME Software shows.
 
+## v1.0.35 (2027-01-01)
+
+**Only one connection for push notifications.** When you turn push off or enter another ntfy address, the connection to the old address is closed at once. Before, it could stay open until ProxCtrl was ended.
+
+**Settings saved for the first time are always kept.** Rarely, a file that was read at the very moment it was first saved counted as unreadable until the next start. That was found in a test, never seen in the app.
+
+Seen on a PC with the phone's system: push turned off and on again, and another address entered, with a made-up ntfy server that logs its connections; 16 pages in German and French on a screen of 360 points, also with larger text; starting with the app lock's file cut short, missing and damaged: ProxCtrl stayed locked; 400 starts, half of them on one processor core and half of them with the app lock on. On a Fairphone 6: the update from the version before with a PIN, a wrong and the right PIN, and five locked starts. Not seen on the phone itself: push.
+
 ## v1.0.34 (2026-12-31)
 
 **Screen readers no longer end the app.** When a page with a link in it (a note of a guest, for example) was closed while a screen reader was on, ProxCtrl could end by itself a moment later: GTK entered such a link twice, and the second entry pointed nowhere once the page was gone. It is entered once now. Nothing changes when no screen reader is used.
