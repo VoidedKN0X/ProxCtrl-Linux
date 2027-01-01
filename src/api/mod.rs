@@ -201,6 +201,8 @@ pub fn client(server: &Server) -> Pve {
 
 pub fn http_client(pin: &str, read_timeout: Option<u64>) -> reqwest::Client {
     let mut b = reqwest::Client::builder()
+        // (No Referer: after a redirect it would give the full address here to the other server.)
+        .referer(false)
         .use_preconfigured_tls(tls::client_config(if pin.is_empty() { None } else { Some(pin.to_string()) }))
         .user_agent(USER_AGENT)
         .connect_timeout(Duration::from_secs(10))

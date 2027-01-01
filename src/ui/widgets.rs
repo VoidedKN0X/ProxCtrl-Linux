@@ -641,18 +641,12 @@ pub fn wrap_labels(w: &gtk::Widget) {
 /// The two parts of `row` go under each other when they are wider than the screen (large text, long words).
 /// [outer]: the margins around the row, left and right together.
 pub fn fit_row(row: &gtk::Box, outer: i32) {
-    row.connect_map(move |r| {
-        r.add_tick_callback(move |r, _| {
-            let Some(root) = r.root().filter(|w| w.width() > 0) else { return gtk::glib::ControlFlow::Continue };
-            // (The window may have grown past the screen with this very row.)
-            let screen = root.surface().and_then(|s| s.display().monitor_at_surface(&s)).map_or(0, |m| m.geometry().width());
-            let width = if screen > 0 { root.width().min(screen) } else { root.width() };
-            r.set_orientation(gtk::Orientation::Horizontal);
-            if r.measure(gtk::Orientation::Horizontal, -1).0 > width - outer {
-                r.set_orientation(gtk::Orientation::Vertical);
-            }
-            gtk::glib::ControlFlow::Break
-        });
+    // (Again when the phone is turned.)
+    crate::ui::fit::when_sized(row, move |r, width| {
+        r.set_orientation(gtk::Orientation::Horizontal);
+        if r.measure(gtk::Orientation::Horizontal, -1).0 > width - outer {
+            r.set_orientation(gtk::Orientation::Vertical);
+        }
     });
 }
 
